@@ -43,6 +43,7 @@ extension LayoutTree {
             exclude(root)
             return
         }
+        pad(root, base.width)
         let offer = resolve(root, offer, base: base)
         prepare(root, visibility)
         let pass = LayoutPass(
@@ -268,6 +269,7 @@ extension LayoutTree {
         }
         let extra = styles[i].rare
         let offsets = extra < 0 ? LayoutOffsets() : rare[extra].offsets
+        pad(child, block.width)
         let margin = extra < 0 ? BoxMargins() : rare[extra].margin.resolved(block.width)
         let left = offsets.left.offset(block.width)
         let right = offsets.right.offset(block.width)

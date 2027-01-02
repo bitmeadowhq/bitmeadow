@@ -6,8 +6,9 @@ checked in every build and with a registry per runtime, Nitrogen generates
 the `@Bitmeadow` interface, `JavaScriptRuntime` runs upstream's suite
 and NitroUI's core objects on both roles with its event loop on the main
 actor, and scripts lay out BitmeadowUI views through NitroUI's layout
-interface behind checked identities. The solver's remaining contract
-values and the comparison with Starlight and Yoga follow. Build the [Swift interaction reference](../../README.md#native-application-foundations)
+interface behind checked identities, with every margin, padding and gap
+value the contract names. Batched style changes and the comparison with
+Starlight and Yoga follow. Build the [Swift interaction reference](../../README.md#native-application-foundations)
 alongside Phase 2. Phases 3 and 4 prove an installed application. Complete
 [SDK Phases 1 through 3](nitro-ui-sdk-plan.md) before Phases 5 through 7,
 which add networking, the dev server and applications that run without a
@@ -415,8 +416,10 @@ the translation and what it still lacks. A runtime evaluates a unit once,
 and native code learns which runtime's script called it from
 `JavaScriptRuntime.current`.
 
-The solver's remaining contract values and the comparison with Starlight
-and Yoga follow, and close the phase. Phase 3 answers a frame request from
+The solver resolves every margin, padding and gap value the contract
+names: negative, automatic and percent margins, and percent padding and
+gaps. Batched style changes and the comparison with Starlight and Yoga
+follow, and close the phase. Phase 3 answers a frame request from
 BitmeadowUI's frame callbacks and runs NitroUI's runtime package, which
 installs the globals. Nothing yet limits how long a script runs. A
 module's class table reaches Swift as a C++ value; its Swift form lands

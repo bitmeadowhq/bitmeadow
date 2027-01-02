@@ -74,6 +74,18 @@ package struct LayoutMargins: Equatable, Sendable {
     }
 }
 
+/// Padding as fractions of the containing box's width. One is 100%. A
+/// fraction replaces that edge's padding in points. It is zero while that
+/// width depends on its content, in a grid and in a custom container.
+package struct LayoutPaddingFractions: Equatable, Sendable {
+    package var top: Double?
+    package var right: Double?
+    package var bottom: Double?
+    package var left: Double?
+
+    package init() {}
+}
+
 /// A rectangle relative to the parent's top left corner.
 public struct LayoutFrame: Equatable, Sendable {
     /// Horizontal position, increasing to the right.
@@ -227,6 +239,8 @@ public struct LayoutStyle: Equatable, Sendable {
     public var rowGap: Double?
     /// Space between columns, overriding the common gap.
     public var columnGap: Double?
+    /// The edges whose padding is a fraction of the containing box's width.
+    package var paddingFractions = LayoutPaddingFractions()
     /// The gap between rows as a fraction of the content box's height. One
     /// is 100%. It replaces the gap in points, and is zero while that
     /// height depends on the content.

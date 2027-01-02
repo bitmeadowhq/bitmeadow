@@ -496,6 +496,19 @@ struct LayoutTree: ~Copyable {
         }
     }
 
+    /// Resolve a box's fractional padding against the width of the box
+    /// that contains it, before that box asks it anything. New insets
+    /// move its content box, so its answers go. Whether they changed.
+    @discardableResult
+    @inline(always) mutating func pad(_ node: Int32, _ width: Double) -> Bool {
+        let extra = styles[Int(node)].rare
+        guard extra >= 0, rare[extra].padsByFraction, rare[extra].pad(width) else { return false }
+        let i = Int(node)
+        clear(i)
+        if links[i].kind == .line { lines[links[i].container].restyle(rearranges: false) }
+        return true
+    }
+
     // MARK: Answers
 
     @inline(always)

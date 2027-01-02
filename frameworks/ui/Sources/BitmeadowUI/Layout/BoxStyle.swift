@@ -27,11 +27,13 @@ struct AuthoredStyle {
         let margins: LayoutMargins
         let rowGapFraction, columnGapFraction: Double?
         let border, padding: LayoutInsets
+        let paddingFractions: LayoutPaddingFractions
         let offsets: LayoutOffsets
         let grid: LayoutGrid?
         let gridColumn, gridRow: LayoutPlacement
 
         init(_ style: borrowing LayoutStyle) {
+            paddingFractions = style.paddingFractions
             rowGapFraction = style.rowGapFraction
             columnGapFraction = style.columnGapFraction
             horizontalPriorities = style.horizontalPriorities
@@ -80,6 +82,7 @@ struct AuthoredStyle {
             && style.maxHeight == .auto && style.aspectRatio == nil
             && style.margins == LayoutMargins() && style.rowGapFraction == nil
             && style.columnGapFraction == nil && style.border == LayoutInsets()
+            && style.paddingFractions == LayoutPaddingFractions()
             && style.padding == LayoutInsets() && style.offsets == LayoutOffsets()
             && style.grid == nil && style.gridColumn == LayoutPlacement()
             && style.gridRow == LayoutPlacement()
@@ -134,6 +137,7 @@ struct AuthoredStyle {
         value.columnGapFraction = uncommon.columnGapFraction
         value.border = uncommon.border
         value.padding = uncommon.padding
+        value.paddingFractions = uncommon.paddingFractions
         value.offsets = uncommon.offsets
         value.grid = uncommon.grid
         value.gridColumn = uncommon.gridColumn
@@ -284,7 +288,15 @@ struct RareStyle {
     let aspectRatio: Double
     /// Read through `resolved(_:)`: an edge can hold a fraction.
     let margin: BoxMargins
-    let border, edges: LayoutInsets
+    let border: LayoutInsets
+    /// Border and padding in points, with nothing for a fractional edge.
+    private let fixed: LayoutInsets
+    /// The padding that is a fraction of the containing width.
+    private let fractions: LayoutInsets
+    let padsByFraction: Bool
+    /// Border and padding. A fractional edge holds nothing until the box
+    /// that contains this one resolves it with `pad(_:)`.
+    private(set) var edges: LayoutInsets
     let offsets: LayoutOffsets
     let hasOffsets: Bool
     let gridColumn, gridRow: LayoutPlacement
@@ -300,13 +312,35 @@ struct RareStyle {
         aspectRatio = style.aspectRatio.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? .absent
         margin = BoxMargins(style.margins)
         border = style.border
-        edges = LayoutInsets(
-            top: sum(border.top, style.padding.top), right: sum(border.right, style.padding.right),
-            bottom: sum(border.bottom, style.padding.bottom),
-            left: sum(border.left, style.padding.left))
+        let padding = style.padding
+        let share = style.paddingFractions
+        fixed = LayoutInsets(
+            top: sum(border.top, share.top == nil ? padding.top : 0),
+            right: sum(border.right, share.right == nil ? padding.right : 0),
+            bottom: sum(border.bottom, share.bottom == nil ? padding.bottom : 0),
+            left: sum(border.left, share.left == nil ? padding.left : 0))
+        fractions = LayoutInsets(
+            top: share.top ?? 0, right: share.right ?? 0, bottom: share.bottom ?? 0,
+            left: share.left ?? 0)
+        padsByFraction = share != LayoutPaddingFractions()
+        edges = fixed
         offsets = style.offsets
         hasOffsets = offsets != LayoutOffsets()
         gridColumn = style.gridColumn
         gridRow = style.gridRow
+    }
+
+    /// Resolve the fractional padding against the containing width, or to
+    /// nothing without one. Whether the insets changed.
+    mutating func pad(_ width: Double) -> Bool {
+        let base = width.present ? width : 0
+        let next = LayoutInsets(
+            top: sum(fixed.top, coordinate(fractions.top * base)),
+            right: sum(fixed.right, coordinate(fractions.right * base)),
+            bottom: sum(fixed.bottom, coordinate(fractions.bottom * base)),
+            left: sum(fixed.left, coordinate(fractions.left * base)))
+        if next == edges { return false }
+        edges = next
+        return true
     }
 }

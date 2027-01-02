@@ -470,7 +470,7 @@ extension LayoutTree {
     }
 
     /// Read one child's style. Returns whether its area may have changed.
-    private func read(_ cell: inout GridCell, _ arrangement: Arrangement) -> Bool {
+    private mutating func read(_ cell: inout GridCell, _ arrangement: Arrangement) -> Bool {
         let i = Int(cell.node)
         let extra = styles[i].rare
         cell.stale = false
@@ -492,6 +492,7 @@ extension LayoutTree {
             columns = rare[extra].gridColumn
             rows = rare[extra].gridRow
             // A grid reads a cell once, before its tracks have a width.
+            pad(cell.node, .absent)
             let margin = rare[extra].margin.resolved(.absent)
             cell.margin = margin.total
             cell.marginStart = margin.start

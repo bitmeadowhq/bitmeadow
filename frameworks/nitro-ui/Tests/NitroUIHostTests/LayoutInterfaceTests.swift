@@ -212,6 +212,44 @@ struct LayoutInterfaceTests {
         style = view.layoutStyle
         #expect(style.rowGapFraction == nil && style.rowGap == 3)
         #expect(style.columnGapFraction == 0.5)
+
+        // So it is for an edge's padding.
+        #expect(style.paddingFractions == LayoutPaddingFractions())
+        try host.run("L.NLSetPadding(n, L.NLLeft, 10, L.NLPercent)")
+        style = view.layoutStyle
+        #expect(style.paddingFractions.left == 0.1 && style.paddingFractions.top == nil)
+        #expect(style.padding == LayoutInsets(bottom: 4))
+        try host.run("L.NLSetPadding(n, L.NLLeft, 2, L.NLPoint)")
+        style = view.layoutStyle
+        #expect(style.paddingFractions == LayoutPaddingFractions())
+        #expect(style.padding == LayoutInsets(bottom: 4, left: 2))
+        #expect(host.layout.rejections.isEmpty)
+    }
+
+    @Test
+    func aPercentPaddingFollowsTheContainingWidth() throws {
+        let host = try Host()
+        let root = try host.view("root")
+        let box = try host.view("box")
+        let child = try host.view("child")
+        try host.run(
+            """
+            L.NLAppendChild(nodes.root, nodes.box)
+            L.NLAppendChild(nodes.box, nodes.child)
+            L.NLSetAlignItems(nodes.root, L.NLAlignStart)
+            L.NLSetPadding(nodes.box, L.NLLeft, 10, L.NLPercent)
+            L.NLSetPadding(nodes.box, L.NLTop, 5, L.NLPercent)
+            L.NLSetWidth(nodes.child, 20, L.NLPoint)
+            L.NLSetHeight(nodes.child, 10, L.NLPoint)
+            L.NLSolve(nodes.root, 200, 100)
+            """)
+        #expect(root.frame.size == Size(width: 200, height: 100))
+        #expect(box.frame == Rect(x: 0, y: 0, width: 40, height: 20))
+        #expect(child.frame == Rect(x: 20, y: 10, width: 20, height: 10))
+
+        try host.run("L.NLSolve(nodes.root, 100, 100)")
+        #expect(box.frame == Rect(x: 0, y: 0, width: 30, height: 15))
+        #expect(child.frame == Rect(x: 10, y: 5, width: 20, height: 10))
         #expect(host.layout.rejections.isEmpty)
     }
 

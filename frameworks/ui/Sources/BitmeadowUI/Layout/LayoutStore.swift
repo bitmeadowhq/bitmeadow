@@ -127,7 +127,9 @@ final class LayoutStore {
     /// every recursive frame, exhausting the stack under AddressSanitizer.
     @inline(never)
     private func resolveChild(_ node: Int32, _ offer: Offer, base: Extent) -> Offer {
-        unsafe lent.pointee.resolve(node, offer, base: base)
+        // A custom container names no containing width for padding.
+        unsafe lent.pointee.pad(node, .absent)
+        return unsafe lent.pointee.resolve(node, offer, base: base)
     }
 
     /// Keep the buffer of a finished delivery for the next pass.

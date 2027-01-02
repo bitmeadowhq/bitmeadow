@@ -7,8 +7,8 @@ now bounds planning work at fixed impact on both hosts. The quiet
 consumed no repaint deadlines. Keep the [native UI checks](../../README.md#native-ui)
 as controls while reducing frame cost.
 Phase 5 is in progress: scripts lay out views through NitroUI's contract,
-with negative, automatic and percent margins and percent gaps, and the
-contract's percent padding and the comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
+with every margin, padding and gap value it names, and batched style
+changes and the comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
 and Phase 6 in platform Phase 3.
 
 ## Invariant
@@ -195,12 +195,16 @@ depends on the content. A line's totals hold its gaps, so a gap whose
 base changed starts the line again. The adapter writes it through package
 members that replace the gap in points.
 
-**Remaining.** The solver holds padding as nonnegative points, so a
-percent padding resolves to zero. Give the adapter a path to it as it has
-for margins and gaps. A
-percent padding changes a box's content area with its parent's width, so
-the parent resolves it where it resolves the child's percent size and the
-child's cached answers follow. Each property call rewrites the
+A percent padding on any edge is of the containing box's width and
+replaces that edge's points. The containing box resolves it before it
+asks the box anything: a flex line when it reads the item, which it does
+again when its width changes, an absolute box's containing block, and the
+root's viewport. New insets move the box's content area, so its cached
+answers go and its parent places it again. It is zero while the width
+depends on the content, in a grid and in a custom container. The contract
+now holds no margin, padding or gap value the solver resolves to zero.
+
+**Remaining.** Each property call rewrites the
 view's whole style; batch a node's changes before the benchmark. Then run
 the gate's comparison with Starlight, its callback counts and the
 benchmarks against Starlight and Yoga, and the contract extensions for

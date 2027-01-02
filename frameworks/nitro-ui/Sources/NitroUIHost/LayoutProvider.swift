@@ -383,7 +383,17 @@ func NLSetMargin(_ node: NLNodeRef?, _ edge: NLEdge, _ value: Float, _ unit: NLL
 
 @c @implementation
 func NLSetPadding(_ node: NLNodeRef?, _ edge: NLEdge, _ value: Float, _ unit: NLLengthUnit) {
-    edit(node) { $0.padding = $0.padding.with(edge, points(value, unit)) }
+    edit(node) {
+        $0.padding = $0.padding.with(edge, points(value, unit))
+        let share = fraction(value, unit)
+        switch edge {
+        case NLLeft: $0.paddingFractions.left = share
+        case NLRight: $0.paddingFractions.right = share
+        case NLTop: $0.paddingFractions.top = share
+        case NLBottom: $0.paddingFractions.bottom = share
+        default: break
+        }
+    }
 }
 
 @c @implementation

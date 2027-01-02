@@ -448,10 +448,12 @@ extension LayoutTree {
         if extra >= 0 {
             item.priorities =
                 row ? rare[extra].horizontalPriorities : rare[extra].verticalPriorities
-            // The container's width sizes a fractional margin on any edge.
-            if !rare[extra].margin.fractional.isEmpty {
+            // The container's width sizes a fractional margin or padding
+            // on any edge.
+            if !rare[extra].margin.fractional.isEmpty || rare[extra].padsByFraction {
                 if row { item.readsMain = true } else { item.readsCross = true }
             }
+            if pad(item.node, inner.width.definite) { item.unplaced = true }
             let margin = rare[extra].margin.resolved(inner.width.definite)
             let lower = row ? rare[extra].minWidth : rare[extra].minHeight
             let upper = row ? rare[extra].maxWidth : rare[extra].maxHeight

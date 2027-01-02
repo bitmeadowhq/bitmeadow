@@ -1632,6 +1632,41 @@ import UITestSupport
         #expect(cells[1].frame.origin.x == 40)
     }
 
+    @Test func aFractionalPaddingIsOfTheContainingWidthOnEveryEdge() {
+        let root = View(flow: .column, alignment: .start)
+        let box = View(flow: .row, alignment: .start)
+        let child = item(20)
+        let after = item(20)
+        box.addArrangedSubview(child)
+        root.addArrangedSubview(box)
+        root.addArrangedSubview(after)
+        box.layoutStyle.padding = LayoutInsets(top: 1, right: 2, bottom: 3, left: 4)
+        box.layoutStyle.paddingFractions.left = 0.1
+        box.layoutStyle.paddingFractions.top = 0.05
+        root.arrange(in: Rect(x: 0, y: 0, width: 200, height: 100))
+        // The fraction replaces that edge's points and leaves the others.
+        #expect(child.frame.origin == Point(x: 20, y: 10))
+        #expect(box.frame.size == Size(width: 42, height: 25))
+        #expect(after.frame.origin.y == 25)
+
+        // The box's answers follow the width that contains it.
+        root.arrange(in: Rect(x: 0, y: 0, width: 100, height: 100))
+        #expect(child.frame.origin == Point(x: 10, y: 5))
+        #expect(box.frame.size == Size(width: 32, height: 20))
+        #expect(after.frame.origin.y == 20)
+
+        // A width that depends on the content gives it nothing.
+        #expect(root.measure(.unconstrained) == Size(width: 22, height: 27))
+        root.arrange(in: Rect(x: 0, y: 0, width: 100, height: 100))
+        #expect(box.frame.size == Size(width: 32, height: 20))
+
+        // Points take the edge back.
+        box.layoutStyle.paddingFractions = LayoutPaddingFractions()
+        root.arrange(in: Rect(x: 0, y: 0, width: 100, height: 100))
+        #expect(child.frame.origin == Point(x: 4, y: 1))
+        #expect(box.frame.size == Size(width: 26, height: 16))
+    }
+
     @Test func automaticMarginsAcrossALineReplaceAlignment() {
         let row = View(flow: .row, alignment: .stretch)
         let top = Probe()
