@@ -353,7 +353,12 @@ func NLSetInset(_ node: NLNodeRef?, _ edge: NLEdge, _ value: Float, _ unit: NLLe
 func NLSetMargin(_ node: NLNodeRef?, _ edge: NLEdge, _ value: Float, _ unit: NLLengthUnit) {
     edit(node) {
         // NaN is an automatic margin. Infinity is no length.
-        let margin: LayoutMargin = value.isNaN ? .auto : .points(points(value, unit))
+        let margin: LayoutMargin =
+            value.isNaN
+            ? .auto
+            : !value.isFinite
+                ? .points(0)
+                : unit == NLPercent ? .percent(Double(value) / 100) : .points(Double(value))
         switch edge {
         case NLLeft: $0.margins.left = margin
         case NLRight: $0.margins.right = margin

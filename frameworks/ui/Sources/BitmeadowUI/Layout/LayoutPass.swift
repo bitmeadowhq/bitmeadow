@@ -268,7 +268,7 @@ extension LayoutTree {
         }
         let extra = styles[i].rare
         let offsets = extra < 0 ? LayoutOffsets() : rare[extra].offsets
-        let margin = extra < 0 ? BoxMargins() : rare[extra].margin
+        let margin = extra < 0 ? BoxMargins() : rare[extra].margin.resolved(block.width)
         let left = offsets.left.offset(block.width)
         let right = offsets.right.offset(block.width)
         let top = offsets.top.offset(block.height)

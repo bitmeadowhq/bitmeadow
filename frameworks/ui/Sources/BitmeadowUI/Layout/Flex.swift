@@ -436,7 +436,11 @@ extension LayoutTree {
         if extra >= 0 {
             item.priorities =
                 row ? rare[extra].horizontalPriorities : rare[extra].verticalPriorities
-            let margin = rare[extra].margin
+            // The container's width sizes a fractional margin on any edge.
+            if !rare[extra].margin.fractional.isEmpty {
+                if row { item.readsMain = true } else { item.readsCross = true }
+            }
+            let margin = rare[extra].margin.resolved(inner.width.definite)
             let lower = row ? rare[extra].minWidth : rare[extra].minHeight
             let upper = row ? rare[extra].maxWidth : rare[extra].maxHeight
             let lowerCross = row ? rare[extra].minHeight : rare[extra].minWidth

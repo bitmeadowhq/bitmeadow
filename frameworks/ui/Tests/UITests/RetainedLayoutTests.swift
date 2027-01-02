@@ -1563,6 +1563,34 @@ import UITestSupport
             ])
     }
 
+    @Test func aFractionalMarginIsOfTheContainersWidthOnEveryEdge() {
+        let row = View(flow: .row, alignment: .start)
+        let first = item(20)
+        let second = item(20)
+        row.addArrangedSubview(first)
+        row.addArrangedSubview(second)
+        first.layoutStyle.margins.left = .percent(0.1)
+        first.layoutStyle.margins.top = .percent(0.05)
+        first.layoutStyle.margins.right = .percent(-0.05)
+        row.arrange(in: Rect(x: 0, y: 0, width: 200, height: 40))
+        #expect(first.frame.origin == Point(x: 20, y: 10))
+        #expect(second.frame.origin.x == 30)
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 40))
+        #expect(first.frame.origin == Point(x: 10, y: 5))
+        #expect(second.frame.origin.x == 25)
+        // A width that depends on the content gives it nothing.
+        #expect(row.measure(.unconstrained) == Size(width: 40, height: 12))
+
+        let column = View(flow: .column, alignment: .start)
+        let child = item(20)
+        column.addArrangedSubview(child)
+        child.layoutStyle.margins.top = .percent(0.5)
+        column.arrange(in: Rect(x: 0, y: 0, width: 100, height: 80))
+        #expect(child.frame.origin == Point(x: 0, y: 50))
+        column.arrange(in: Rect(x: 0, y: 0, width: 60, height: 80))
+        #expect(child.frame.origin == Point(x: 0, y: 30))
+    }
+
     @Test func automaticMarginsAcrossALineReplaceAlignment() {
         let row = View(flow: .row, alignment: .stretch)
         let top = Probe()

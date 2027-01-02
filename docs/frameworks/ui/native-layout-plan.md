@@ -7,7 +7,7 @@ now bounds planning work at fixed impact on both hosts. The quiet
 consumed no repaint deadlines. Keep the [native UI checks](../../README.md#native-ui)
 as controls while reducing frame cost.
 Phase 5 is in progress: scripts lay out views through NitroUI's contract,
-with negative and automatic margins, and the contract's percent margins,
+with negative, automatic and percent margins, and the contract's percent
 padding and gaps and the comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
 and Phase 6 in platform Phase 3.
 
@@ -181,13 +181,17 @@ and shared, then takes an equal share of the line's free main space
 before `justifyContent` distributes any, and across the line replaces
 alignment: the box keeps its own cross size instead of stretching and
 sits where its margins put it. A line without room gives none. In a grid
-and on a box outside the flow an automatic margin is zero. The Swift
-`margin` stays nonnegative insets and reads anything else as zero; the
-adapter writes the full margins through a package member of the style.
+and on a box outside the flow an automatic margin is zero. A percent
+margin on any edge is of the containing box's width: the flex line
+resolves it where it resolves an item's percent limits and reads the item
+again when that width changes, and it is zero while the width depends on
+the content and in a grid. The Swift `margin` stays nonnegative insets
+and reads anything else as zero; the adapter writes the full margins
+through a package member of the style.
 
-**Remaining.** The solver holds padding and gaps as nonnegative points
-and a margin as points, so a percent margin, padding or gap resolves to
-zero. Give the adapter a path to those values as it has for margins. A
+**Remaining.** The solver holds padding and gaps as nonnegative points,
+so a percent padding or gap resolves to zero. Give the adapter a path to
+those values as it has for margins. A
 percent padding changes a box's content area with its parent's width, so
 the parent resolves it where it resolves the child's percent size and the
 child's cached answers follow. Each property call rewrites the

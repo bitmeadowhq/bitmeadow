@@ -40,6 +40,9 @@ package enum LayoutMargin: Equatable, Sendable {
     /// A distance in logical units. A negative one draws the box and what
     /// follows it closer.
     case points(Double)
+    /// A fraction of the containing box's width, on every edge. One is
+    /// 100%. Zero while that width depends on its content, and in a grid.
+    case percent(Double)
     /// A share of the free space of the flex line the box is in, taken
     /// before the line's own distribution and alignment. Zero where the
     /// line has no space to spare, and in a grid or outside the flow.

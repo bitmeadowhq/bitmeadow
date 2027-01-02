@@ -232,6 +232,14 @@ struct LayoutInterfaceTests {
         try host.run(
             "L.NLSetMargin(nodes.pushed, L.NLLeft, 3, L.NLPoint); L.NLSolve(nodes.root, 100, 40)")
         #expect(pushed.frame == Rect(x: 18, y: 15, width: 20, height: 10))
+
+        // A percentage is of the container's width.
+        try host.run(
+            "L.NLSetMargin(nodes.pushed, L.NLLeft, 10, L.NLPercent); L.NLSolve(nodes.root, 100, 40)"
+        )
+        #expect(pushed.frame == Rect(x: 25, y: 15, width: 20, height: 10))
+        try host.run("L.NLSolve(nodes.root, 200, 40)")
+        #expect(pushed.frame == Rect(x: 35, y: 15, width: 20, height: 10))
     }
 
     @Test

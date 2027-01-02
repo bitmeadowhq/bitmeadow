@@ -94,7 +94,9 @@ private final class PlacementPlan {
             if style.inFlow {
                 // A container of the Swift API reads margins as that API
                 // writes them: lengths that reserve space.
-                let margin = style.rare < 0 ? LayoutInsets() : tree.rare[style.rare].margin.insets
+                let margin =
+                    style.rare < 0
+                    ? LayoutInsets() : tree.rare[style.rare].margin.resolved(.absent).insets
                 items.append(Item(node: node, margin: margin))
             } else {
                 asides.append(Aside(node: node, before: items.count))

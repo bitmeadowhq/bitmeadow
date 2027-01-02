@@ -491,8 +491,10 @@ extension LayoutTree {
         if extra >= 0 {
             columns = rare[extra].gridColumn
             rows = rare[extra].gridRow
-            cell.margin = rare[extra].margin.total
-            cell.marginStart = rare[extra].margin.start
+            // A grid reads a cell once, before its tracks have a width.
+            let margin = rare[extra].margin.resolved(.absent)
+            cell.margin = margin.total
+            cell.marginStart = margin.start
             cell.hasOffsets = styles[i].position == .relative && rare[extra].hasOffsets
             if rare[extra].minHeight.isPercent || rare[extra].maxHeight.isPercent {
                 cell.readsHeight = true

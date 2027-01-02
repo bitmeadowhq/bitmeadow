@@ -190,21 +190,46 @@ struct BoxMargins: BitwiseCopyable {
     var bottom = 0.0
     var left = 0.0
     var automatic: Edges = []
+    /// The edges that hold a fraction of the containing width until
+    /// `resolved(_:)` makes lengths of them.
+    private(set) var fractional: Edges = []
 
     init() {}
 
     init(_ margins: LayoutMargins) {
-        func length(_ margin: LayoutMargin) -> Double {
-            if case .points(let points) = margin, points.isFinite { points } else { 0 }
+        func read(_ margin: LayoutMargin, _ edge: Edges) -> (Double, Edges, Edges) {
+            switch margin {
+            case .points(let points): (points.isFinite ? points : 0, [], [])
+            case .percent(let fraction): (fraction.isFinite ? fraction : 0, [], edge)
+            case .auto: (0, edge, [])
+            }
         }
-        top = length(margins.top)
-        right = length(margins.right)
-        bottom = length(margins.bottom)
-        left = length(margins.left)
-        if margins.top == .auto { automatic.insert(.top) }
-        if margins.right == .auto { automatic.insert(.right) }
-        if margins.bottom == .auto { automatic.insert(.bottom) }
-        if margins.left == .auto { automatic.insert(.left) }
+        let edges = [
+            read(margins.top, .top), read(margins.right, .right), read(margins.bottom, .bottom),
+            read(margins.left, .left),
+        ]
+        top = edges[0].0
+        right = edges[1].0
+        bottom = edges[2].0
+        left = edges[3].0
+        for edge in edges {
+            automatic.formUnion(edge.1)
+            fractional.formUnion(edge.2)
+        }
+    }
+
+    /// The margins of a box whose containing block is `width` wide. A
+    /// fraction on any edge is of that width, and zero without one.
+    @inline(always) func resolved(_ width: Double) -> BoxMargins {
+        if fractional.isEmpty { return self }
+        let base = width.present ? width : 0
+        var margins = self
+        if fractional.contains(.top) { margins.top = coordinate(top * base) }
+        if fractional.contains(.right) { margins.right = coordinate(right * base) }
+        if fractional.contains(.bottom) { margins.bottom = coordinate(bottom * base) }
+        if fractional.contains(.left) { margins.left = coordinate(left * base) }
+        margins.fractional = []
+        return margins
     }
 
     @inline(always) var total: Extent {
@@ -220,6 +245,7 @@ struct RareStyle {
     let horizontalPriorities, verticalPriorities: LayoutPriorities
     let minWidth, maxWidth, minHeight, maxHeight: LayoutDistance
     let aspectRatio: Double
+    /// Read through `resolved(_:)`: an edge can hold a fraction.
     let margin: BoxMargins
     let border, edges: LayoutInsets
     let offsets: LayoutOffsets
