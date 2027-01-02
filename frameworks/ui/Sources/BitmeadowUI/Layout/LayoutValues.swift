@@ -35,6 +35,42 @@ public struct LayoutInsets: Equatable, Sendable {
     var vertical: Double { sum(top, bottom) }
 }
 
+/// One margin as a stylesheet gives it.
+package enum LayoutMargin: Equatable, Sendable {
+    /// A distance in logical units. A negative one draws the box and what
+    /// follows it closer.
+    case points(Double)
+    /// A share of the free space of the flex line the box is in, taken
+    /// before the line's own distribution and alignment. Zero where the
+    /// line has no space to spare, and in a grid or outside the flow.
+    case auto
+}
+
+/// The margins at the four edges of a box.
+package struct LayoutMargins: Equatable, Sendable {
+    package var top = LayoutMargin.points(0)
+    package var right = LayoutMargin.points(0)
+    package var bottom = LayoutMargin.points(0)
+    package var left = LayoutMargin.points(0)
+
+    package init() {}
+
+    init(_ insets: LayoutInsets) {
+        top = .points(insets.top)
+        right = .points(insets.right)
+        bottom = .points(insets.bottom)
+        left = .points(insets.left)
+    }
+
+    var insets: LayoutInsets {
+        func inset(_ margin: LayoutMargin) -> Double {
+            if case .points(let points) = margin { points } else { 0 }
+        }
+        return LayoutInsets(
+            top: inset(top), right: inset(right), bottom: inset(bottom), left: inset(left))
+    }
+}
+
 /// A rectangle relative to the parent's top left corner.
 public struct LayoutFrame: Equatable, Sendable {
     /// Horizontal position, increasing to the right.
@@ -199,7 +235,13 @@ public struct LayoutStyle: Equatable, Sendable {
     /// Preferred outer width divided by height when one dimension is automatic.
     public var aspectRatio: Double?
     /// Space reserved outside the box.
-    public var margin = LayoutInsets()
+    public var margin: LayoutInsets {
+        get { margins.insets }
+        set { margins = LayoutMargins(newValue) }
+    }
+    /// The margins in full, for a renderer that takes them from a
+    /// stylesheet. `margin` reads an automatic or negative one as zero.
+    package var margins = LayoutMargins()
     /// Border thickness inside the outer dimensions and outside padding.
     public var border = LayoutInsets()
     /// Main-axis contribution before distributing free space.

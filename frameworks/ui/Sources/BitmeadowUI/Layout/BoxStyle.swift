@@ -24,7 +24,8 @@ struct AuthoredStyle {
         let horizontalPriorities, verticalPriorities: LayoutPriorities
         let minWidth, maxWidth, minHeight, maxHeight: LayoutDistance
         let aspectRatio: Double?
-        let margin, border, padding: LayoutInsets
+        let margins: LayoutMargins
+        let border, padding: LayoutInsets
         let offsets: LayoutOffsets
         let grid: LayoutGrid?
         let gridColumn, gridRow: LayoutPlacement
@@ -37,7 +38,7 @@ struct AuthoredStyle {
             minHeight = style.minHeight
             maxHeight = style.maxHeight
             aspectRatio = style.aspectRatio
-            margin = style.margin
+            margins = style.margins
             border = style.border
             padding = style.padding
             offsets = style.offsets
@@ -74,7 +75,7 @@ struct AuthoredStyle {
             && style.verticalPriorities == LayoutPriorities()
             && style.minWidth == .auto && style.maxWidth == .auto && style.minHeight == .auto
             && style.maxHeight == .auto && style.aspectRatio == nil
-            && style.margin == LayoutInsets() && style.border == LayoutInsets()
+            && style.margins == LayoutMargins() && style.border == LayoutInsets()
             && style.padding == LayoutInsets() && style.offsets == LayoutOffsets()
             && style.grid == nil && style.gridColumn == LayoutPlacement()
             && style.gridRow == LayoutPlacement()
@@ -112,7 +113,7 @@ struct AuthoredStyle {
         value.minHeight = uncommon.minHeight
         value.maxHeight = uncommon.maxHeight
         value.aspectRatio = uncommon.aspectRatio
-        value.margin = uncommon.margin
+        value.margins = uncommon.margins
         value.border = uncommon.border
         value.padding = uncommon.padding
         value.offsets = uncommon.offsets
@@ -168,12 +169,59 @@ struct BoxStyle {
     @inline(always) var inFlow: Bool { visibility != .excluded && position != .absolute }
 }
 
+/// A box's margins as layout reads them. A length can be negative. An
+/// automatic margin is zero wherever lengths are summed, and named in
+/// `automatic` for the flex line that gives it free space.
+struct BoxMargins: BitwiseCopyable {
+    struct Edges: OptionSet, BitwiseCopyable {
+        let rawValue: UInt8
+        static let top = Edges(rawValue: 1)
+        static let right = Edges(rawValue: 2)
+        static let bottom = Edges(rawValue: 4)
+        static let left = Edges(rawValue: 8)
+
+        /// The edge an axis starts from, and the one it ends at.
+        @inline(always) static func start(horizontal: Bool) -> Edges { horizontal ? .left : .top }
+        @inline(always) static func end(horizontal: Bool) -> Edges { horizontal ? .right : .bottom }
+    }
+
+    var top = 0.0
+    var right = 0.0
+    var bottom = 0.0
+    var left = 0.0
+    var automatic: Edges = []
+
+    init() {}
+
+    init(_ margins: LayoutMargins) {
+        func length(_ margin: LayoutMargin) -> Double {
+            if case .points(let points) = margin, points.isFinite { points } else { 0 }
+        }
+        top = length(margins.top)
+        right = length(margins.right)
+        bottom = length(margins.bottom)
+        left = length(margins.left)
+        if margins.top == .auto { automatic.insert(.top) }
+        if margins.right == .auto { automatic.insert(.right) }
+        if margins.bottom == .auto { automatic.insert(.bottom) }
+        if margins.left == .auto { automatic.insert(.left) }
+    }
+
+    @inline(always) var total: Extent {
+        Extent(width: coordinate(left + right), height: coordinate(top + bottom))
+    }
+    @inline(always) var start: Extent { Extent(width: left, height: top) }
+    /// The margins that reserve space, with the others at zero.
+    var insets: LayoutInsets { LayoutInsets(top: top, right: right, bottom: bottom, left: left) }
+}
+
 /// The fields few nodes set, pooled for those that do.
 struct RareStyle {
     let horizontalPriorities, verticalPriorities: LayoutPriorities
     let minWidth, maxWidth, minHeight, maxHeight: LayoutDistance
     let aspectRatio: Double
-    let margin, border, edges: LayoutInsets
+    let margin: BoxMargins
+    let border, edges: LayoutInsets
     let offsets: LayoutOffsets
     let hasOffsets: Bool
     let gridColumn, gridRow: LayoutPlacement
@@ -187,7 +235,7 @@ struct RareStyle {
         minHeight = style.minHeight
         maxHeight = style.maxHeight
         aspectRatio = style.aspectRatio.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? .absent
-        margin = style.margin
+        margin = BoxMargins(style.margins)
         border = style.border
         edges = LayoutInsets(
             top: sum(border.top, style.padding.top), right: sum(border.right, style.padding.right),

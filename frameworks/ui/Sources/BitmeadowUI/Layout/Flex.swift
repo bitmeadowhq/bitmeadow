@@ -24,6 +24,9 @@ struct FlexItem {
     var shrink = 0.0
     var margin = Extent()
     var marginStart = Extent()
+    /// The margins that take the line's free space. They are zero in
+    /// `margin`.
+    var automatic = BoxMargins.Edges()
     // Main lengths before sharing.
     var basis = 0.0
     var lower = 0.0
@@ -130,6 +133,9 @@ struct FlexLine: ~Copyable {
     var hasStatic = false
     /// Some item is offset, perhaps by a fraction of the content box.
     var hasOffsets = false
+    /// Some item has an automatic margin, which the content box's free
+    /// space sizes.
+    var hasAutoMargins = false
     var used = 0.0
     var cross = 0.0
     var mainSize = Double.absent
@@ -260,6 +266,7 @@ struct FlexLine: ~Copyable {
             alignsBaselines = false
             hasStatic = false
             hasOffsets = false
+            hasAutoMargins = false
             return (0..<items.count, 0..<items.count)
         }
         if inner != self.inner {
@@ -314,6 +321,7 @@ extension LayoutTree {
             if line.items[i].align.isBaseline { line.alignsBaselines = true }
             if line.items[i].isStatic { line.hasStatic = true }
             if line.items[i].hasOffsets { line.hasOffsets = true }
+            if !line.items[i].automatic.isEmpty { line.hasAutoMargins = true }
             #if LAYOUT_DIAGNOSTICS
             LayoutDiagnostics.current.itemsRead += 1
             #endif
@@ -340,6 +348,7 @@ extension LayoutTree {
         let whole =
             wraps || sharing != .flexible || alignsBaselines || line.hasBaselines || rightToLeft
             || arrangement.reverse || arrangement.justifyContent != .start
+            || line.hasAutoMargins
         var first = Double.absent
         var last = Double.absent
         if whole, pass.places || line.hasBaselines {
@@ -434,6 +443,13 @@ extension LayoutTree {
             let upperCross = row ? rare[extra].maxHeight : rare[extra].maxWidth
             item.margin = margin.total
             item.marginStart = margin.start
+            item.automatic = margin.automatic
+            // A box with an automatic cross margin keeps its own cross size.
+            if item.automatic.contains(.start(horizontal: !row))
+                || item.automatic.contains(.end(horizontal: !row))
+            {
+                item.stretches = false
+            }
             item.hasOffsets = styles[i].position == .relative && rare[extra].hasOffsets
             item.lower = lower.length(base).or(0)
             item.upper = upper.length(base).or(.greatestFiniteMagnitude)
@@ -443,6 +459,7 @@ extension LayoutTree {
             item.priorities = LayoutPriorities()
             item.margin = Extent()
             item.marginStart = Extent()
+            item.automatic = []
             item.hasOffsets = false
         }
         if sharing == .fill {
@@ -874,9 +891,24 @@ extension LayoutTree {
         let justify = equalSpacing ? .spaceBetween : arrangement.justifyContent
         let reverseMain = arrangement.reverse != (row && rightToLeft)
         let reverseCross = (arrangement.wrap == .wrapReverse) != (!row && rightToLeft)
+        // The margins toward the line's start and away from it, and the
+        // physical ones across it.
+        let leading = BoxMargins.Edges.start(horizontal: row)
+        let trailing = BoxMargins.Edges.end(horizontal: row)
+        let before = reverseMain ? trailing : leading
+        let after = reverseMain ? leading : trailing
+        let above = BoxMargins.Edges.start(horizontal: !row)
+        let below = BoxMargins.Edges.end(horizontal: !row)
         func arrange(_ run: FlexRun, at position: Double) {
+            var automatic = 0
+            if line.hasAutoMargins {
+                for i in run.start..<run.end {
+                    if line.items[i].automatic.contains(leading) { automatic += 1 }
+                    if line.items[i].automatic.contains(trailing) { automatic += 1 }
+                }
+            }
             var used = 0.0
-            if justify != .start {
+            if justify != .start || automatic > 0 {
                 used = coordinate(Double(run.end - run.start - 1) * gap)
                 for i in run.start..<run.end {
                     used = sum(
@@ -884,18 +916,35 @@ extension LayoutTree {
                 }
             }
             var (cursor, spacing) = justify.place(content[row] - used, run.end - run.start)
+            // Automatic margins share the free space before the line
+            // distributes any. A line without room gives them none.
+            var share = 0.0
+            if automatic > 0, content[row] > used {
+                share = coordinate(content[row] - used) / Double(automatic)
+                (cursor, spacing) = (0, 0)
+            }
             let start = reverseCross ? content[!row] - position - run.cross : position
             for i in run.start..<run.end {
                 let item = line.items[i]
                 let outer = sum(item.answer.size[row], item.margin[row])
+                if item.automatic.contains(before) { cursor = coordinate(cursor + share) }
                 let main = reverseMain ? content[row] - cursor - outer : cursor
                 let free = run.cross - sum(item.answer.size[!row], item.margin[!row])
-                let offset = reverseCross ? free - item.align.offset(free) : item.align.offset(free)
+                var offset = reverseCross ? free - item.align.offset(free) : item.align.offset(free)
+                // Across the line they take its free space in place of
+                // alignment, and a box too long for the line starts at
+                // the line's top or left edge.
+                let floats = item.automatic.contains(above) || item.automatic.contains(below)
+                if floats {
+                    offset =
+                        free <= 0 || !item.automatic.contains(above)
+                        ? 0 : item.automatic.contains(below) ? free / 2 : free
+                }
                 var origin = Extent()
                 origin[row] = coordinate(main + item.marginStart[row])
                 if row {
                     let y =
-                        item.align.isBaseline
+                        item.align.isBaseline && !floats
                         ? run.baselines.offset(item.align, item.answer, run.cross)
                         : item.marginStart.height + offset
                     origin.height = coordinate(start + y)
@@ -904,6 +953,7 @@ extension LayoutTree {
                 }
                 line.items[i].origin = origin
                 cursor = coordinate(cursor + outer + gap + spacing)
+                if item.automatic.contains(after) { cursor = coordinate(cursor + share) }
             }
         }
         if line.runs.isEmpty {
@@ -918,7 +968,8 @@ extension LayoutTree {
             content[!row] - coordinate(total), count)
         let holds =
             (content[!row] == line.arranged[!row] || !reverseCross)
-            && (content[row] == line.arranged[row] || justify == .start && !reverseMain)
+            && (content[row] == line.arranged[row]
+                || justify == .start && !reverseMain && !line.hasAutoMargins)
         line.arranged = content
         var position = start
         for l in 0..<count {

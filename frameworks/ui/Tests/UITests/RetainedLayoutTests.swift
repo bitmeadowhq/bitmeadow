@@ -1492,6 +1492,105 @@ import UITestSupport
         #expect(other.foreignSubviews.map(\.id) == [first.id])
     }
 
+    @Test func aNegativeMarginDrawsABoxAndWhatFollowsCloser() {
+        let row = View(flow: .row, alignment: .start)
+        let items = [item(20), item(20), item(20)]
+        for item in items { row.addArrangedSubview(item) }
+        items[1].layoutStyle.margins.left = .points(-5)
+        items[1].layoutStyle.margins.top = .points(-3)
+        #expect(row.measure(.unconstrained) == Size(width: 55, height: 12))
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 15, 35])
+        #expect(items[1].frame.origin.y == -3)
+        // The Swift style reads it as no margin and writes lengths alone.
+        #expect(items[1].layoutStyle.margin == LayoutInsets())
+        items[1].layoutStyle.margin = LayoutInsets(left: 4)
+        row.layoutIfNeeded()
+        #expect(items.map(\.frame.origin.x) == [0, 24, 44])
+        #expect(items[1].frame.origin.y == 0)
+    }
+
+    @Test func automaticMarginsTakeALinesFreeSpaceBeforeItDistributesAny() {
+        let row = View(flow: .row, alignment: .start)
+        let items = [item(20), item(20), item(20)]
+        for item in items { row.addArrangedSubview(item) }
+        row.layoutStyle.justifyContent = .center
+        items[1].layoutStyle.margins.left = .auto
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 60, 80])
+        // They cost nothing when the line is measured.
+        #expect(row.measure(.unconstrained) == Size(width: 60, height: 12))
+
+        // Each takes an equal share, and the line's length decides it.
+        items[1].layoutStyle.margins.right = .auto
+        items[2].layoutStyle.margins.right = .auto
+        row.arrange(in: Rect(x: 0, y: 0, width: 120, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 40, 80])
+        row.arrange(in: Rect(x: 0, y: 0, width: 150, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 50, 100])
+
+        // A line without room gives none, and distributes as it would.
+        row.layoutStyle.justifyContent = .start
+        row.arrange(in: Rect(x: 0, y: 0, width: 50, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 20, 40])
+
+        // A length in its place ends the share.
+        items[1].layoutStyle.margins = LayoutMargins()
+        items[2].layoutStyle.margins = LayoutMargins()
+        row.arrange(in: Rect(x: 0, y: 0, width: 150, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 20, 40])
+    }
+
+    @Test func automaticMarginsFollowAReversedLineAndEachWrappedRun() {
+        let reversed = View(flow: .row, alignment: .start)
+        reversed.layoutStyle.reverse = true
+        let first = item(20)
+        let second = item(20)
+        reversed.addArrangedSubview(first)
+        reversed.addArrangedSubview(second)
+        first.layoutStyle.margins.left = .auto
+        reversed.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(first.frame.origin.x == 80 && second.frame.origin.x == 0)
+
+        let wrapped = View(flow: .row, alignment: .start, wrap: .wrap)
+        let items = [item(20), item(20), item(20)]
+        for item in items { wrapped.addArrangedSubview(item) }
+        items[2].layoutStyle.margins.left = .auto
+        wrapped.arrange(in: Rect(x: 0, y: 0, width: 50, height: 24))
+        #expect(
+            items.map(\.frame.origin) == [
+                Point(x: 0, y: 0), Point(x: 20, y: 0), Point(x: 30, y: 12),
+            ])
+    }
+
+    @Test func automaticMarginsAcrossALineReplaceAlignment() {
+        let row = View(flow: .row, alignment: .stretch)
+        let top = Probe()
+        let middle = Probe()
+        let bottom = Probe()
+        for item in [top, middle, bottom] { row.addArrangedSubview(item) }
+        top.layoutStyle.margins.bottom = .auto
+        middle.layoutStyle.margins.top = .auto
+        middle.layoutStyle.margins.bottom = .auto
+        bottom.layoutStyle.margins.top = .auto
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 40))
+        // None stretches: each keeps its own height where its margins put it.
+        #expect([top, middle, bottom].map(\.frame.size.height) == [12, 12, 12])
+        #expect([top, middle, bottom].map(\.frame.origin.y) == [0, 14, 28])
+
+        // A box taller than its line starts at the line's top.
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 8))
+        #expect([top, middle, bottom].map(\.frame.origin.y) == [0, 0, 0])
+
+        let column = View(flow: .column, alignment: .start)
+        let centered = Probe()
+        column.addArrangedSubview(centered)
+        centered.layoutStyle.margins.left = .auto
+        centered.layoutStyle.margins.right = .auto
+        column.arrange(in: Rect(x: 0, y: 0, width: 100, height: 40))
+        #expect(centered.frame == Rect(x: 42, y: 0, width: 16, height: 12))
+    }
+
     @Test func aForeignRootTakesItsViewportOrItsContentsSize() {
         let root = View(flow: .row, alignment: .start)
         let child = Probe()

@@ -205,6 +205,36 @@ struct LayoutInterfaceTests {
     }
 
     @Test
+    func marginsAreLengthsOrSharesOfFreeSpace() throws {
+        let host = try Host()
+        let root = try host.view("root")
+        let pulled = try host.view("pulled")
+        let pushed = try host.view("pushed")
+        try host.run(
+            """
+            L.NLSetFlexDirection(nodes.root, L.NLRow)
+            L.NLSetAlignItems(nodes.root, L.NLAlignStart)
+            for (const node of [nodes.pulled, nodes.pushed]) {
+              L.NLAppendChild(nodes.root, node)
+              L.NLSetWidth(node, 20, L.NLPoint)
+              L.NLSetHeight(node, 10, L.NLPoint)
+            }
+            L.NLSetMargin(nodes.pulled, L.NLLeft, -5, L.NLPoint)
+            L.NLSetMargin(nodes.pushed, L.NLLeft, NaN, L.NLPoint)
+            L.NLSetMargin(nodes.pushed, L.NLTop, NaN, L.NLPoint)
+            L.NLSetMargin(nodes.pushed, L.NLBottom, NaN, L.NLPoint)
+            L.NLSolve(nodes.root, 100, 40)
+            """)
+        #expect(root.frame.size == Size(width: 100, height: 40))
+        #expect(pulled.frame == Rect(x: -5, y: 0, width: 20, height: 10))
+        #expect(pushed.frame == Rect(x: 80, y: 15, width: 20, height: 10))
+
+        try host.run(
+            "L.NLSetMargin(nodes.pushed, L.NLLeft, 3, L.NLPoint); L.NLSolve(nodes.root, 100, 40)")
+        #expect(pushed.frame == Rect(x: 18, y: 15, width: 20, height: 10))
+    }
+
+    @Test
     func aDetachedViewsNodeIsRefused() throws {
         let host = try Host()
         let root = try host.view("root")
