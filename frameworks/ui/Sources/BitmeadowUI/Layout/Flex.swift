@@ -142,6 +142,8 @@ struct FlexLine: ~Copyable {
     var crossSize = Double.absent
     /// The limit the runs were broken for.
     var limit = 0.0
+    /// The space between columns and between rows its totals hold.
+    private(set) var gaps = Extent()
     /// What the runs' origins were worked out for.
     var arranged = Extent.absent
     /// The content box the offset items were shifted in.
@@ -172,6 +174,15 @@ struct FlexLine: ~Copyable {
     mutating func restyle(rearranges: Bool) {
         if rearranges { valid = false }
         movedFrom = 0
+    }
+
+    /// Take the gaps for this content offer. Every total holds them, so a
+    /// fractional gap whose base changed starts the line again.
+    mutating func space(_ gaps: Extent) {
+        if gaps != self.gaps {
+            self.gaps = gaps
+            restyle(rearranges: true)
+        }
     }
 
     mutating func invalidate(_ ordinal: Int32, _ node: Int32) {
@@ -295,7 +306,6 @@ extension LayoutTree {
         let arrangement = styles[Int(node)].arrangement
         let row = arrangement.row
         let edges = edges(node)
-        let gap = row ? arrangement.columnGap : arrangement.rowGap
         let wraps = arrangement.wrap != .noWrap
         // A filling stack supplies unit factors as we read each member.
         // From there on it is the same priority-aware flexible line.
@@ -312,6 +322,9 @@ extension LayoutTree {
             let view = views[Int(node)].view
             line.build(view.childViews, view.layoutMemberCount, &self)
         }
+        let gaps = arrangement.gaps(inner)
+        let gap = gaps[row]
+        line.space(gaps)
         let (stale, changed) = line.prepare(inner, row)
         #if LAYOUT_DIAGNOSTICS
         LayoutDiagnostics.current.lines += 1
@@ -332,9 +345,8 @@ extension LayoutTree {
         if !wraps, sharing == .flexible, !alignsBaselines {
             content = single(&line, inner, gap, row, from: changed.lowerBound, pass)
         } else {
-            let crossGap = row ? arrangement.rowGap : arrangement.columnGap
             content = general(
-                &line, inner, gap, crossGap, row, wraps: wraps, sharing,
+                &line, inner, gap, gaps[!row], row, wraps: wraps, sharing,
                 fills: arrangement.alignContent == .stretch, changed, pass)
             line.independent = false
         }
@@ -889,9 +901,9 @@ extension LayoutTree {
         _ line: inout FlexLine, _ arrangement: Arrangement, _ content: Extent
     ) {
         let row = arrangement.row
-        let crossGap = row ? arrangement.rowGap : arrangement.columnGap
+        let crossGap = line.gaps[!row]
         let equalSpacing = arrangement.sharing == .equalSpacing
-        let gap = equalSpacing ? 0 : row ? arrangement.columnGap : arrangement.rowGap
+        let gap = equalSpacing ? 0 : line.gaps[row]
         let justify = equalSpacing ? .spaceBetween : arrangement.justifyContent
         let reverseMain = arrangement.reverse != (row && rightToLeft)
         let reverseCross = (arrangement.wrap == .wrapReverse) != (!row && rightToLeft)

@@ -227,6 +227,13 @@ public struct LayoutStyle: Equatable, Sendable {
     public var rowGap: Double?
     /// Space between columns, overriding the common gap.
     public var columnGap: Double?
+    /// The gap between rows as a fraction of the content box's height. One
+    /// is 100%. It replaces the gap in points, and is zero while that
+    /// height depends on the content.
+    package var rowGapFraction: Double?
+    /// The gap between columns as a fraction of the content box's width,
+    /// as for rows.
+    package var columnGapFraction: Double?
     /// Lower bound on outer width.
     public var minWidth: LayoutDistance = .auto
     /// Upper bound on outer width.

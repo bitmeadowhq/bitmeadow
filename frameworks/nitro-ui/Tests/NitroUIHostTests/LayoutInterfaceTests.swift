@@ -201,6 +201,17 @@ struct LayoutInterfaceTests {
         #expect(style.basis == .auto && style.offsets.left == .auto)
         #expect(style.alignSelf == nil && style.alignItems == .stretch)
         #expect(style.flow == .column && !style.reverse && style.visibility == .visible)
+
+        // A percent gap replaces the points, and points replace it.
+        #expect(style.rowGapFraction == nil && style.columnGapFraction == nil)
+        try host.run("L.NLSetRowGap(n, 25, L.NLPercent); L.NLSetColumnGap(n, 50, L.NLPercent)")
+        style = view.layoutStyle
+        #expect(style.rowGapFraction == 0.25 && style.columnGapFraction == 0.5)
+        #expect(style.rowGap == 0 && style.columnGap == 0)
+        try host.run("L.NLSetRowGap(n, 3, L.NLPoint)")
+        style = view.layoutStyle
+        #expect(style.rowGapFraction == nil && style.rowGap == 3)
+        #expect(style.columnGapFraction == 0.5)
         #expect(host.layout.rejections.isEmpty)
     }
 

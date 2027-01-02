@@ -80,6 +80,12 @@ private func points(_ value: Float, _ unit: NLLengthUnit) -> Double {
     unit == NLPoint && value.isFinite ? Double(value) : 0
 }
 
+/// A percentage as a fraction, for a distance BitmeadowUI holds beside its
+/// points.
+private func fraction(_ value: Float, _ unit: NLLengthUnit) -> Double? {
+    unit == NLPercent && value.isFinite ? Double(value) / 100 : nil
+}
+
 private func alignment(_ alignment: NLAlignment) -> LayoutAlignment? {
     switch alignment {
     case NLAlignStretch: .stretch
@@ -281,12 +287,18 @@ func NLSetFlexWrap(_ node: NLNodeRef?, _ wrap: NLFlexWrap) {
 
 @c @implementation
 func NLSetRowGap(_ node: NLNodeRef?, _ value: Float, _ unit: NLLengthUnit) {
-    edit(node) { $0.rowGap = points(value, unit) }
+    edit(node) {
+        $0.rowGap = points(value, unit)
+        $0.rowGapFraction = fraction(value, unit)
+    }
 }
 
 @c @implementation
 func NLSetColumnGap(_ node: NLNodeRef?, _ value: Float, _ unit: NLLengthUnit) {
-    edit(node) { $0.columnGap = points(value, unit) }
+    edit(node) {
+        $0.columnGap = points(value, unit)
+        $0.columnGapFraction = fraction(value, unit)
+    }
 }
 
 @c @implementation

@@ -1591,6 +1591,47 @@ import UITestSupport
         #expect(child.frame.origin == Point(x: 0, y: 30))
     }
 
+    @Test func aFractionalGapIsOfTheContentBoxAcrossItsRowsOrColumns() {
+        let row = View(flow: .row, alignment: .start)
+        let items = [item(20), item(20), item(20)]
+        for item in items { row.addArrangedSubview(item) }
+        row.layoutStyle.columnGapFraction = 0.1
+        row.arrange(in: Rect(x: 0, y: 0, width: 200, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 40, 80])
+        // The line's totals follow the box.
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 30, 60])
+        // A size that depends on the content gives it nothing.
+        #expect(row.measure(.unconstrained) == Size(width: 60, height: 12))
+        // It replaces the gap in points until it is taken away.
+        row.layoutStyle.columnGap = 4
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 30, 60])
+        row.layoutStyle.columnGapFraction = nil
+        row.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(items.map(\.frame.origin.x) == [0, 24, 48])
+
+        let wrapped = View(flow: .row, alignment: .start, wrap: .wrap)
+        let wrapping = [item(20), item(20), item(20)]
+        for item in wrapping { wrapped.addArrangedSubview(item) }
+        wrapped.layoutStyle.columnGapFraction = 0.1
+        wrapped.layoutStyle.rowGapFraction = 0.5
+        wrapped.arrange(in: Rect(x: 0, y: 0, width: 50, height: 24))
+        #expect(
+            wrapping.map(\.frame.origin) == [
+                Point(x: 0, y: 0), Point(x: 25, y: 0), Point(x: 0, y: 24),
+            ])
+
+        let grid = View(grid: LayoutGrid(columns: [.fixed(20), .fraction(1)]))
+        let cells = [Probe(), Probe()]
+        for cell in cells { grid.addArrangedSubview(cell) }
+        grid.layoutStyle.columnGapFraction = 0.1
+        grid.arrange(in: Rect(x: 0, y: 0, width: 100, height: 12))
+        #expect(cells[1].frame.origin.x == 30)
+        grid.arrange(in: Rect(x: 0, y: 0, width: 200, height: 12))
+        #expect(cells[1].frame.origin.x == 40)
+    }
+
     @Test func automaticMarginsAcrossALineReplaceAlignment() {
         let row = View(flow: .row, alignment: .stretch)
         let top = Probe()

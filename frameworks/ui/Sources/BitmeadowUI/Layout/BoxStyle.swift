@@ -25,12 +25,15 @@ struct AuthoredStyle {
         let minWidth, maxWidth, minHeight, maxHeight: LayoutDistance
         let aspectRatio: Double?
         let margins: LayoutMargins
+        let rowGapFraction, columnGapFraction: Double?
         let border, padding: LayoutInsets
         let offsets: LayoutOffsets
         let grid: LayoutGrid?
         let gridColumn, gridRow: LayoutPlacement
 
         init(_ style: borrowing LayoutStyle) {
+            rowGapFraction = style.rowGapFraction
+            columnGapFraction = style.columnGapFraction
             horizontalPriorities = style.horizontalPriorities
             verticalPriorities = style.verticalPriorities
             minWidth = style.minWidth
@@ -75,7 +78,8 @@ struct AuthoredStyle {
             && style.verticalPriorities == LayoutPriorities()
             && style.minWidth == .auto && style.maxWidth == .auto && style.minHeight == .auto
             && style.maxHeight == .auto && style.aspectRatio == nil
-            && style.margins == LayoutMargins() && style.border == LayoutInsets()
+            && style.margins == LayoutMargins() && style.rowGapFraction == nil
+            && style.columnGapFraction == nil && style.border == LayoutInsets()
             && style.padding == LayoutInsets() && style.offsets == LayoutOffsets()
             && style.grid == nil && style.gridColumn == LayoutPlacement()
             && style.gridRow == LayoutPlacement()
@@ -83,8 +87,20 @@ struct AuthoredStyle {
     }
 
     var grid: LayoutGrid? { uncommon?.grid }
-    var horizontalGap: Double { extent(columnGap ?? gap) }
-    var verticalGap: Double { extent(rowGap ?? gap) }
+    var horizontalGap: Gap {
+        if let fraction = uncommon?.columnGapFraction {
+            Gap(value: extent(fraction), fractional: true)
+        } else {
+            Gap(value: extent(columnGap ?? gap), fractional: false)
+        }
+    }
+    var verticalGap: Gap {
+        if let fraction = uncommon?.rowGapFraction {
+            Gap(value: extent(fraction), fractional: true)
+        } else {
+            Gap(value: extent(rowGap ?? gap), fractional: false)
+        }
+    }
 
     var style: LayoutStyle {
         var value = LayoutStyle(flow: flow, width: width, height: height, gap: gap)
@@ -114,6 +130,8 @@ struct AuthoredStyle {
         value.maxHeight = uncommon.maxHeight
         value.aspectRatio = uncommon.aspectRatio
         value.margins = uncommon.margins
+        value.rowGapFraction = uncommon.rowGapFraction
+        value.columnGapFraction = uncommon.columnGapFraction
         value.border = uncommon.border
         value.padding = uncommon.padding
         value.offsets = uncommon.offsets
@@ -124,9 +142,28 @@ struct AuthoredStyle {
     }
 }
 
+/// The space between a container's rows or its columns: a length, or a
+/// fraction of the content box's size across them.
+struct Gap: Equatable {
+    fileprivate let value: Double
+    fileprivate let fractional: Bool
+
+    /// A fraction of a size that depends on the content is zero.
+    @inline(always) func length(_ base: Double) -> Double {
+        fractional ? (base.present ? coordinate(base * value) : 0) : value
+    }
+}
+
 /// How a container arranges its items. A change reads every item again.
 struct Arrangement: Equatable {
-    let rowGap, columnGap: Double
+    fileprivate let rowGap, columnGap: Gap
+    /// The gaps for a content box: `width` between columns and `height`
+    /// between rows.
+    @inline(always) func gaps(_ inner: Offer) -> Extent {
+        Extent(
+            width: columnGap.length(inner.width.definite),
+            height: rowGap.length(inner.height.definite))
+    }
     let row: Bool
     let reverse: Bool
     let wrap: LayoutWrap

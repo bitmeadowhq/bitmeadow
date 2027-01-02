@@ -7,8 +7,8 @@ now bounds planning work at fixed impact on both hosts. The quiet
 consumed no repaint deadlines. Keep the [native UI checks](../../README.md#native-ui)
 as controls while reducing frame cost.
 Phase 5 is in progress: scripts lay out views through NitroUI's contract,
-with negative, automatic and percent margins, and the contract's percent
-padding and gaps and the comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
+with negative, automatic and percent margins and percent gaps, and the
+contract's percent padding and the comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
 and Phase 6 in platform Phase 3.
 
 ## Invariant
@@ -189,9 +189,15 @@ the content and in a grid. The Swift `margin` stays nonnegative insets
 and reads anything else as zero; the adapter writes the full margins
 through a package member of the style.
 
-**Remaining.** The solver holds padding and gaps as nonnegative points,
-so a percent padding or gap resolves to zero. Give the adapter a path to
-those values as it has for margins. A
+A percent gap between rows is of the content box's height, and between
+columns of its width, in a line and in a grid. It is zero while that size
+depends on the content. A line's totals hold its gaps, so a gap whose
+base changed starts the line again. The adapter writes it through package
+members that replace the gap in points.
+
+**Remaining.** The solver holds padding as nonnegative points, so a
+percent padding resolves to zero. Give the adapter a path to it as it has
+for margins and gaps. A
 percent padding changes a box's content area with its parent's width, so
 the parent resolves it where it resolves the child's percent size and the
 child's cached answers follow. Each property call rewrites the

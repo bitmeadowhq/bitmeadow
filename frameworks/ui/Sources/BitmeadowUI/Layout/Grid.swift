@@ -516,7 +516,7 @@ extension LayoutTree {
         let rule = grid.definition
         grid.columns.start(
             rule.columns, implicit: rule.autoColumn, count: grid.columnCount,
-            definite: inner.width.definite, gap: arrangement.columnGap)
+            definite: inner.width.definite, gap: arrangement.gaps(inner).width)
         var contributes = false
         for i in grid.cells.indices {
             let column = grid.cells[i].column
@@ -558,7 +558,7 @@ extension LayoutTree {
         let rule = grid.definition
         grid.rows.start(
             rule.rows, implicit: rule.autoRow, count: grid.rowCount,
-            definite: inner.height.definite, gap: arrangement.rowGap)
+            definite: inner.height.definite, gap: arrangement.gaps(inner).height)
         var alignsBaselines = false
         for i in grid.cells.indices {
             let cell = grid.cells[i]
