@@ -146,8 +146,9 @@ Keep provider handles and generated entry points out of the Swift API.
 
 Keep the Swift grid API independent of NitroUI. Extend the shared layout
 contract for display, grid tracks and placement where the pin lacks them.
-Follow [upstream review](../nitro-ui/nitro-ui-upstream-compatibility-plan.md#phase-1--reproduce-the-dependency-set)
-and offer the extensions upstream. Test the generated bindings against
+The extensions stay in NitroUI's fork, reviewed against the
+[upstream baseline](../nitro-ui/nitro-ui-upstream-compatibility-plan.md#phase-1--reproduce-the-dependency-set).
+Test the generated bindings against
 native grid fixtures and exercise the renderer types in Phase 6.
 
 **Gate.** Compare the generated development and release bindings with
