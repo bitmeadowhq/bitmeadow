@@ -79,6 +79,9 @@ var scopes = map[string]task.Scope{
 
 	"browser-composition-shaders.generate":        everyTarget,
 	"browser-composition-shaders.generated-check": everyTarget,
+	// Nitrogen's output for Bitmeadow serves the hosts that run JavaScript.
+	"nitro-ui-core.generate":        {Targets: []string{LinuxTarget, MacOSTarget}},
+	"nitro-ui-core.generated-check": {Targets: []string{LinuxTarget, MacOSTarget}},
 
 	// The packages every target's frameworks compile.
 	"package.swift-argument-parser": everyTarget,
@@ -88,6 +91,7 @@ var scopes = map[string]task.Scope{
 	"package.swift-system":          everyTarget,
 	// Nitro and what it imports build for the two hosts.
 	"package.nitro":         {Targets: []string{LinuxTarget, MacOSTarget}},
+	"package.nitro-ui":      {Targets: []string{LinuxTarget, MacOSTarget}},
 	"package.simdutf-swift": {Targets: []string{LinuxTarget, MacOSTarget}},
 	// Each slice is one target's, wherever its portable assembly runs. So
 	// is each package, which Platforms says the target of.

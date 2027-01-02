@@ -11,10 +11,22 @@ var javascriptModules = []Module{
 		Imports: Imports("NitroModulesCxx"),
 		Targets: []Platform{MacOS, Linux},
 	},
+	// Bitmeadow's side of NitroUI's core specs: the C++ Nitrogen generates
+	// for the Bitmeadow platform to bind Bitmeadow's implementations, which
+	// a generator commits, beside those implementations. Its public headers
+	// are the generated ones, with the table of the core's classes.
+	{
+		Name: "NitroUICore", Domain: "javascript", Kind: CLibrary, Hermes: true,
+		Path:          "frameworks/javascript/Sources/NitroUICore",
+		PublicHeaders: "Generated/c++/include", HeaderSearch: []string{"Implementation"},
+		Imports: Imports("JavaScriptExecutionCxx", "NitroModulesCxx", "NitroUICoreCxx"),
+		Defines: NitroUIDefines(),
+		Targets: []Platform{MacOS, Linux},
+	},
 	{
 		Name: "JavaScriptExecution", Domain: "javascript", Kind: Library, Cxx: true,
 		Path:    "frameworks/javascript/Sources/JavaScriptExecution",
-		Imports: Imports("JavaScriptExecutionCxx"),
+		Imports: Imports("JavaScriptExecutionCxx", "NitroUICore"),
 		Targets: []Platform{MacOS, Linux},
 	},
 	// The main actor's runtime belongs to the main thread, so the suites that

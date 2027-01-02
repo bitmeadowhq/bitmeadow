@@ -12,6 +12,10 @@
       "revision": "588cdcd545fd6763320dfee526d58d1d7c9b4bfa",
       "notice": "nitro"
     },
+    "third-party/nitro-ui": {
+      "revision": "acdb3da41e83a164dd5fb419872df3f7b2bcdd6e",
+      "notice": "nitro-ui"
+    },
     "third-party/skia": {
       "revision": "b91e0874186d8b054ec8421253908d9f8cdfc092",
       "notice": "skia"
@@ -162,7 +166,9 @@
   },
   "other": {
     "hermes": "MIT AND Apache-2.0 WITH LLVM-exception AND NCSA AND dtoa AND Unlicense",
+    "ada": "MIT",
     "nitro": "MIT",
+    "nitro-ui": "MIT",
     "simdutf": "MIT",
     "swift": "Apache-2.0 WITH Swift-exception",
     "tracy": "BSD-3-Clause AND BSD-2-Clause AND MIT",
@@ -321,6 +327,7 @@
     "swift-log": "Apache-2.0",
     "swift-subprocess": "Apache-2.0",
     "nitro": "MIT",
+    "nitro-ui": "MIT",
     "simdutf-swift": "MIT"
   }
 }

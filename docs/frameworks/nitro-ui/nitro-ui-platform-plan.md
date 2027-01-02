@@ -4,8 +4,8 @@ Status: active. Phase 1 passed its structural [native UI checks](../../README.md
 Phase 2 is in progress: Collider builds Nitro's core against its Hermes,
 checked in every build and with a registry per runtime, Nitrogen generates
 the `@Bitmeadow` interface, and `JavaScriptRuntime` runs upstream's suite
-on both roles with its event loop on the main actor. The core specs and
-the layout interface follow. Build the [Swift interaction reference](../../README.md#native-application-foundations)
+and NitroUI's core objects on both roles with its event loop on the main
+actor. The layout interface follows. Build the [Swift interaction reference](../../README.md#native-application-foundations)
 alongside Phase 2. Phases 3 and 4 prove an installed application. Complete
 [SDK Phases 1 through 3](nitro-ui-sdk-plan.md) before Phases 5 through 7,
 which add networking, the dev server and applications that run without a
@@ -271,7 +271,8 @@ no bearing on this gate.
   only the classes its host gave it. The registry is also the transfer
   contract. An object becomes a JavaScript object in a runtime only if that
   runtime's registry registers its class or allows its transfer, whichever
-  runtime created it and whoever still holds it. Upstream's Apple and
+  runtime created it and whoever still holds it. A class the registry names
+  admits the classes that extend it. Upstream's Apple and
   Android platforms keep registering at load time into one process-wide
   registry, which only a runtime installed without a registry reads.
   Bitmeadow's generated code never fills it.
@@ -289,10 +290,15 @@ no bearing on this gate.
   runtime's loop is the main actor's. Bind queued work to its runtime
   lifetime. Stop admission, cancel pending work and invalidate external
   callbacks before disposal. Exercise replacement with pending tasks.
-- **Core specs.** `nitro-ui-core`'s timers, animation frames, logger,
-  performance, platform, and URL specs gain `@Bitmeadow` implementations; URL
-  uses NitroUI's shared C++ over Ada. `Platform.OS` reports `macos` or
-  `linux`.
+- **Core specs.** `bitmeadowhq/nitro-ui` names Bitmeadow's implementation
+  in each `nitro-ui-core` spec and commits Nitrogen's Bitmeadow output
+  beside its Apple and Android ones. The C++ Nitrogen writes to bind an
+  implementation compiles beside that implementation. NitroUI implements
+  its URL classes in C++ over Ada on every platform, so those build from
+  the fork with their binding. Timers, animation frames, time, logging and
+  the platform are Bitmeadow's, over the runtime's loop, and a Collider
+  generator commits their binding beside them. Every runtime's registry
+  holds the core's classes. `Platform.OS` reports `macos` or `linux`.
 
 Gate: on macOS and Linux x86_64, Nitro's standalone TypeScript suite passes
 in a `JavaScriptRuntime` against its C++ test objects and `@Bitmeadow` Swift
@@ -360,17 +366,51 @@ name, fails to look up a class its registry omits exactly as an unknown
 name, refuses an object of that class that another runtime created and
 still holds, and accepts it once the class is allowed for transfer.
 
-The core specs follow: they give JavaScript `setTimeout` and
-`requestAnimationFrame` over the runtime's timers and frames, and the
-gate's event-loop order is then checked from JavaScript. Phase 3 answers a
-frame request from BitmeadowUI's frame callbacks. Nothing yet limits how
-long a script runs. A module's class table reaches Swift as a C++ value;
-its Swift form lands with the SDK's export of the runtime.
+`bitmeadowhq/nitro-ui` is NitroUI 0.6.1 with two commits on its
+`bitmeadow` branch, pinned as `third-party/nitro-ui`. The first names
+Bitmeadow's implementation in each core spec, adds `macos` and `linux` to
+`PlatformOS`, and gives `Platform.select` optional platforms with a
+`default`. The second commits the Bitmeadow output. NitroUI takes Nitro
+from npm at the commit Nitro's fork starts from, so its specs generate
+with the fork's Nitrogen. The `nitro-ui-core` generator runs it over the
+package, fails when the fork commits output that differs from what it
+writes, and commits the binding of Bitmeadow's implementations under
+`frameworks/javascript/Sources/NitroUICore/Generated`.
+
+`NitroUICoreCxx` builds from the fork's tree: the URL classes over Ada at
+the commit NitroUI pins, their specs and their binding. They need SimdUTF
+1.1.0, which the build now pins. `NitroUICore` holds Bitmeadow's five
+implementations in C++. An object belongs to the runtime whose script
+created it, which is the runtime its thread is running when it is
+constructed. A timer or a frame request belongs to that runtime too: it
+outlives the object and goes when the runtime closes. A delay is whole
+milliseconds, zero unless it is a positive number of at most 32 bits, and
+an interval is at least one. `performance.now()` and a frame's time count
+milliseconds from the runtime's start on its driver's clock, and
+`timeOrigin` is the wall clock's time at that start. The logger writes to
+the unified log on macOS, under `cloud.bitmeadow.javascript`, and to
+standard error on Linux, with the journal's level where the journal reads
+it.
+
+`JavaScriptRuntimeTests` defines the globals over these objects as
+NitroUI's runtime package does and checks them from JavaScript on both
+roles: a script, its microtasks, a timer without a delay, a frame's
+callbacks and a later timer run in the HTML event loop's order, each
+followed by the microtasks it left; an interval repeats until its own
+callback clears it; a timer that throws leaves the loop running; a frame
+request made during a frame waits for the next; and URLs and search
+parameters parse, resolve, change and serialize.
+
+The layout interface follows. Phase 3 answers a frame request from
+BitmeadowUI's frame callbacks and runs NitroUI's runtime package, which
+installs the globals. Nothing yet limits how long a script runs. A
+module's class table reaches Swift as a C++ value; its Swift form lands
+with the SDK's export of the runtime.
 
 A checked build also logs each runtime's caches, dispatcher and
-prototypes as they are created, to standard error on Linux and the unified
-log on macOS. Decide what a shipped host logs with the core specs' logger.
-The cost of the checks on a call is unmeasured.
+prototypes as they are created, beside what scripts log. Decide whether a
+shipped host keeps those lines. The cost of the checks on a call is
+unmeasured.
 
 ## Phase 3 — Render NitroUI views with BitmeadowUI
 

@@ -1,4 +1,5 @@
 internal import JavaScriptExecutionCxx
+internal import NitroUICore
 internal import CxxStdlib
 
 /// The error a script threw.
@@ -16,8 +17,12 @@ package struct JavaScriptError: Error, Equatable, Sendable {
 package struct JavaScriptClasses {
     fileprivate var table = bitmeadow.javascript.ClassTable()
 
-    /// No classes beside Nitro's own.
-    package init() {}
+    /// The classes every runtime has: Nitro's own, and NitroUI's core, which
+    /// gives scripts timers, animation frames, time, logging, the platform
+    /// and URLs.
+    package init() {
+        bitmeadow.javascript.append(&table, margelo.nitro.core.getHybridClasses())
+    }
 
     /// Adds a Nitro module's classes: the table its generated
     /// `getHybridClasses()` returns.

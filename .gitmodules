@@ -24,3 +24,7 @@
 	path = third-party/nitro
 	url = https://github.com/bitmeadowhq/nitro.git
 	branch = bitmeadow
+[submodule "third-party/nitro-ui"]
+	path = third-party/nitro-ui
+	url = https://github.com/bitmeadowhq/nitro-ui.git
+	branch = bitmeadow

@@ -4,6 +4,7 @@
 #include <functional>
 #include <jsi/jsi.h>
 #include <memory>
+#include <optional>
 #include <string>
 #include <swift/bridging>
 #include <utility>
@@ -20,7 +21,7 @@ using UInt64 = unsigned long long;
 using Task = std::function<void()>;
 
 /// An animation frame callback. It takes the time of the frame it runs in,
-/// as the host gave it.
+/// which the host gives on the driver's clock.
 using FrameCallback = std::function<void(UInt64)>;
 
 /// Reads a clock in nanoseconds. It never goes back.
@@ -84,6 +85,19 @@ class Loop;
 class SWIFT_ESCAPABLE Runtime final {
 public:
   Runtime(ClassRegistry classes, Driver driver) noexcept;
+
+  /// The runtime whose JavaScript the calling thread is running: the
+  /// innermost, when one runtime's native code entered another. None when the
+  /// thread runs no JavaScript. An object a script creates finds its runtime
+  /// here.
+  static std::optional<Runtime> current() noexcept;
+
+  /// The driver's clock, in nanoseconds.
+  UInt64 now() const noexcept;
+
+  /// What the driver's clock read when the runtime started: the origin its
+  /// scripts count time from.
+  UInt64 origin() const noexcept;
 
   /// Ends the runtime: it takes no more tasks, drops the tasks, timers and
   /// frame callbacks still waiting, and destroys the Hermes runtime. Work
@@ -150,10 +164,26 @@ public:
   }
 
 private:
+  friend class WeakRuntime;
+
+  explicit Runtime(std::shared_ptr<Loop> loop) noexcept;
   void enterJS() const;
   void leaveJS() const noexcept;
 
   std::shared_ptr<Loop> loop;
+};
+
+/// Names a runtime without keeping it: what an object the runtime's scripts
+/// own holds, so that the owner's handle stays the last one.
+class WeakRuntime final {
+public:
+  explicit WeakRuntime(const Runtime& runtime) noexcept;
+
+  /// The runtime, until its last handle is gone. It may be closed.
+  std::optional<Runtime> lock() const noexcept;
+
+private:
+  std::weak_ptr<Loop> loop;
 };
 
 } // namespace bitmeadow::javascript

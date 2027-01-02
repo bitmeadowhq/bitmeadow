@@ -726,6 +726,18 @@ calls what the bridge defines, so they cannot be separate libraries. The
 fork's two test modules build this way from their `@Bitmeadow` output, for
 tests alone.
 
+The C++ Nitrogen writes to bind an implementation compiles beside that
+implementation, because a package's module imports no first-party one.
+NitroUI's fork, pinned as `third-party/nitro-ui`, commits its Bitmeadow
+output. `NitroUICoreCxx` builds the classes the fork implements itself from
+its tree, with their binding and with Ada, the fork's own submodule. The
+`nitro-ui-core` generator runs the Nitro fork's Nitrogen over the fork's
+specs on the Linux role, with the registry packages Nitro's lockfile pins.
+It fails when the fork's committed output differs from what Nitrogen
+writes, so the fork's C++ and the checkout's come from one generator. It
+commits the binding of Bitmeadow's implementations beside them, in
+`NitroUICore`.
+
 `nitro.tests.<role>` bundles upstream Nitro's standalone tests with the
 fork's own bundler on a pinned Bun. It reads the registry packages the
 fork's `bun.lock` pins, each fetched by its SHA-512 on the host and
@@ -1482,7 +1494,8 @@ as the planner. A disagreement fails at the affected task.
 ## Generated sources
 
 Committed generated sources include the Vulkan, Windows and Wayland bindings,
-fixture shaders and the swift-cxx-interop skill's references. Each
+fixture shaders, Nitrogen's binding of Bitmeadow's NitroUI implementations
+and the swift-cxx-interop skill's references. Each
 generator's generated-source check fails while the committed files differ
 from its tree, and `collider generate NAME` writes the tree into the
 checkout: it makes the committed files under the generator's roots exactly

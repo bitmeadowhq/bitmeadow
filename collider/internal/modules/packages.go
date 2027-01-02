@@ -2,6 +2,7 @@ package modules
 
 import (
 	"slices"
+	"strings"
 
 	. "github.com/bitmeadowhq/bitmeadow/collider/internal/framework"
 )
@@ -16,9 +17,15 @@ var Packages = []Package{
 	// The fork's own Hermes submodule stays out of the tree: Nitro compiles
 	// against the Hermes Bitmeadow builds.
 	{Name: "nitro", Local: "third-party/nitro", URL: "https://github.com/bitmeadowhq/nitro.git"},
+	// NitroUI's fork names Bitmeadow's implementations in its specs. Ada is
+	// its URL parser, at the commit NitroUI pins.
 	{
-		Name: "simdutf-swift", URL: "https://github.com/margelo/simdutf-swift.git", Version: "1.0.1",
-		Revision: "4f98b5b16c8b1d9c7d77d88395c2a50b74be0607", Submodules: []string{"simdutf"},
+		Name: "nitro-ui", Local: "third-party/nitro-ui", URL: "https://github.com/bitmeadowhq/nitro-ui.git",
+		Submodules: []string{nitroUICore + "third-party/ada"},
+	},
+	{
+		Name: "simdutf-swift", URL: "https://github.com/margelo/simdutf-swift.git", Version: "1.1.0",
+		Revision: "61f496fcdd7f53f713474affae2a13503f318833", Submodules: []string{"simdutf"},
 	},
 }
 
@@ -36,6 +43,10 @@ func simdutfDefines() []string {
 
 // nitroCore is Nitro's native core, below the fork's root.
 const nitroCore = "packages/nitro-core/native/"
+
+// nitroUICore is NitroUI's core package, below its fork's root: the specs
+// of what a runtime's globals call, and its URL objects.
+const nitroUICore = "packages/nitro-ui-core/"
 
 // nitro declares a C++ module of Nitro's core, which reads JSI.
 func nitro(module Module) Module {
@@ -153,6 +164,71 @@ var ThirdParty = []Module{
 		Name: "NitroModulesSwiftBridge", Path: nitroCore + "apple/swift-bridge", Unit: "NitroModules",
 		Imports: Imports("NitroModules", "NitroModulesAppleCxx", "NitroModulesCxx"), Flags: []string{"-fno-modules"},
 	}),
+	// Ada builds from the one source that includes the rest, without URL
+	// patterns, which need a regular expression engine.
+	nitroUI(Module{
+		Name: "AdaURL", Path: nitroUICore + "third-party/ada",
+		Exclude: []Setting{All(slices.Concat(
+			[]string{"benchmarks", "fuzz", "singleheader", "tests", "tools"}, under("src", adaIncluded...),
+		)...)},
+	}),
+	// The classes NitroUI's core implements itself, in C++ on every
+	// platform: its URLs over Ada, the specs Nitrogen writes for them, and
+	// from the Bitmeadow output only their binding to JavaScript. What that
+	// output binds to Bitmeadow's implementations compiles beside those, as
+	// Bitmeadow's NitroUICore.
+	nitroUI(Module{
+		Name: "NitroUICoreCxx", Path: strings.TrimSuffix(nitroUICore, "/"), Hermes: true,
+		Exclude: []Setting{All(slices.Concat(
+			[]string{"android", "src", "third-party", "Sources/NitroUICore"},
+			under("nitrogen/generated", "android", "apple"),
+			under("nitrogen/generated/bitmeadow", "NitroUICoreAppleCxx", "swift", "NitroUICoreAutolinking.cpp", "NitroUICore-Swift-Cxx-Bridge.cpp"),
+			under("nitrogen/generated/bitmeadow/c++", bound("AnimationFrameScheduler", "Logger", "Performance", "Platform", "Timers")...),
+		)...)},
+		PublicHeaders: "nitrogen/generated/shared/c++/include", HeaderSearch: []string{"Sources/NitroUIURL/include"},
+		Imports: Imports("AdaURL", "CSimdUTF", "NitroModulesCxx"),
+	}),
+}
+
+// nitroUI declares a C++ module of NitroUI's fork, with the definitions
+// every compile that reads Nitro's or Ada's headers shares.
+func nitroUI(module Module) Module {
+	module.Package, module.Kind = "nitro-ui", CLibrary
+	module.Targets = []Platform{MacOS, Linux}
+	module.Defines = append(NitroUIDefines(), module.Defines...)
+	return module
+}
+
+// NitroUIDefines are the definitions NitroUI's C++ compiles with, and the
+// first-party C++ that reads its headers.
+func NitroUIDefines() []Setting {
+	return []Setting{All("NITRO_JSI_HAS_FAST_UTF16=true", "ADA_INCLUDE_URL_PATTERN=0")}
+}
+
+// bound are the sources Nitrogen's C++ output holds for specs whose
+// implementations are C++.
+func bound(specs ...string) []string {
+	var sources []string
+	for _, spec := range specs {
+		sources = append(sources, "Hybrid"+spec+"Spec.cpp", "Hybrid"+spec+"SpecClass.cpp")
+	}
+	return sources
+}
+
+// adaIncluded are the sources ada.cpp includes, which compile as part of it.
+var adaIncluded = []string{
+	"ada_c.cpp", "ada_idna.cpp", "checkers.cpp", "helpers.cpp", "implementation.cpp", "parser.cpp", "serializers.cpp",
+	"unicode.cpp", "unicode_percent_encode.cpp", "url.cpp", "url_aggregator.cpp", "url_components.cpp",
+	"url_pattern.cpp", "url_pattern_helpers.cpp", "url_pattern_list.cpp", "url_pattern_regex.cpp",
+}
+
+// under prefixes names with a directory.
+func under(directory string, names ...string) []string {
+	paths := make([]string, len(names))
+	for i, name := range names {
+		paths[i] = directory + "/" + name
+	}
+	return paths
 }
 
 // nitroFixture declares one of the fork's test modules from its Bitmeadow

@@ -101,7 +101,7 @@ func Bundle(platform Platform) task.Task {
 			if err := archive.Extract(archived, fork); err != nil {
 				return nil, err
 			}
-			if err := install(ctx, fork); err != nil {
+			if err := install(ctx, fork, registryPackages, workspacePackages); err != nil {
 				return nil, err
 			}
 			program := filepath.Join(directory, "bin", "bun")
@@ -148,14 +148,15 @@ func Bundle(platform Platform) task.Task {
 	return bundled
 }
 
-// install gives the fork the node_modules its bundler resolves: the
-// registry packages the lockfile pins, and links to its own packages.
-func install(ctx context.Context, fork string) error {
+// install gives the fork the node_modules its scripts resolve: the registry
+// packages named, as the lockfile pins them with what they require, and
+// links to the fork's own packages, each by name to its directory.
+func install(ctx context.Context, fork string, registry []string, workspace map[string]string) error {
 	lock, err := npm.ReadLock(filepath.Join(fork, "bun.lock"))
 	if err != nil {
 		return err
 	}
-	packages, err := lock.Closure(registryPackages...)
+	packages, err := lock.Closure(registry...)
 	if err != nil {
 		return err
 	}
@@ -163,7 +164,7 @@ func install(ctx context.Context, fork string) error {
 	if err := npm.Install(ctx, packages, modules); err != nil {
 		return err
 	}
-	for name, directory := range workspacePackages {
+	for name, directory := range workspace {
 		if err := os.Symlink(filepath.Join("..", filepath.FromSlash(directory)), filepath.Join(modules, name)); err != nil {
 			return err
 		}

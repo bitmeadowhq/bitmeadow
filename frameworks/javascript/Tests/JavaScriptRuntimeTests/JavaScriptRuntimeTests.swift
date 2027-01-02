@@ -2,10 +2,10 @@ import JavaScriptExecution
 import Synchronization
 import Testing
 
-private let millisecond: UInt64 = 1_000_000
+let millisecond: UInt64 = 1_000_000
 
 /// A count any thread adds to.
-private final class Counter: Sendable {
+final class Counter: Sendable {
     private let value = Atomic<Int>(0)
 
     var count: Int { value.load(ordering: .relaxed) }
@@ -16,14 +16,16 @@ private final class Counter: Sendable {
 }
 
 /// A runtime the test drives, on a clock the test steps.
-private final class Driven {
-    var now: UInt64 = 0
+final class Driven {
+    var now: UInt64
     let taskSignals = Counter()
     var timerSignals = 0
     var frameSignals = 0
     private(set) var runtime: JavaScriptRuntime!
 
-    init() throws {
+    /// Starts the runtime when the clock reads `start`.
+    init(at start: UInt64 = 0) throws {
+        now = start
         runtime = JavaScriptRuntime(
             classes: JavaScriptClasses(),
             driver: .init(

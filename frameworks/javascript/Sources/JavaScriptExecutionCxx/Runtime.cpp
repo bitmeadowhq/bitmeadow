@@ -100,7 +100,7 @@ public:
       task = std::move(tasks.front());
       tasks.pop_front();
     }
-    ++depth;
+    begin();
     try {
       task();
     } catch (...) {
@@ -187,7 +187,7 @@ public:
     delivering = std::exchange(frames, {});
     while (!delivering.empty()) {
       auto node = delivering.extract(delivering.begin());
-      ++depth;
+      begin();
       try {
         node.mapped()(time);
       } catch (...) {
@@ -201,7 +201,7 @@ public:
     check();
     if (runtime == nullptr)
       return {true, "The JavaScript runtime is closed", ""};
-    ++depth;
+    begin();
     Evaluation evaluation{};
     try {
       auto value = runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(source), sourceURL);
@@ -228,7 +228,7 @@ public:
     check();
     if (runtime == nullptr)
       throw std::runtime_error("The JavaScript runtime is closed");
-    ++depth;
+    begin();
   }
 
   // The outermost entry ends with a microtask checkpoint, and then lets the
@@ -238,6 +238,7 @@ public:
       drainMicrotasks();
     if (--depth != 0)
       return;
+    running = std::exchange(outer, nullptr);
     for (auto missed = std::exchange(missedTasks, 0); missed != 0; --missed)
       signal(driver.taskQueued);
     if (std::exchange(missedFrame, false))
@@ -246,7 +247,21 @@ public:
 
   bool owned() const noexcept { return std::this_thread::get_id() == owner; }
 
+  UInt64 now() const noexcept { return driver.now(); }
+  UInt64 origin() const noexcept { return started; }
+
+  // The loop whose JavaScript this thread is running, innermost first.
+  static std::shared_ptr<Loop> current() noexcept { return running != nullptr ? running->self.lock() : nullptr; }
+
 private:
+  // One more entry into JavaScript on the owner's stack. The outermost makes
+  // this the loop its thread is running, over any loop that called into it.
+  void begin() noexcept {
+    if (depth++ == 0)
+      outer = std::exchange(running, this);
+  }
+
+  static thread_local Loop* running;
   // Deadline, then the order in which timers were armed, then the name.
   using Key = std::tuple<UInt64, UInt64, UInt64>;
 
@@ -313,14 +328,18 @@ private:
 
   const std::thread::id owner = std::this_thread::get_id();
   const Driver driver;
+  const UInt64 started = driver.now();
 
   std::mutex mutex;
   std::deque<Task> tasks;
   bool closed = false;
 
   std::unique_ptr<facebook::hermes::HermesRuntime> runtime;
+  std::weak_ptr<Loop> self;
   // How many entries into JavaScript are on the owner's stack.
   int depth = 0;
+  // The loop this thread was running when it entered this one.
+  Loop* outer = nullptr;
   // What the driver tried to run while JavaScript was running.
   UInt64 missedTasks = 0;
   bool missedFrame = false;
@@ -391,9 +410,12 @@ namespace {
 
 } // namespace
 
+thread_local Loop* Loop::running = nullptr;
+
 void Loop::start(const std::shared_ptr<Loop>& self, ClassRegistry classes) {
+  this->self = self;
   runtime = makeRuntime();
-  ++depth;
+  begin();
   margelo::nitro::install(*runtime, std::make_shared<LoopDispatcher>(self), std::move(classes));
   leave();
 }
@@ -442,6 +464,30 @@ Runtime::Runtime(ClassRegistry classes, Driver driver) noexcept : loop(std::make
   } catch (...) {
     fail("a runtime could not start");
   }
+}
+
+Runtime::Runtime(std::shared_ptr<Loop> loop) noexcept : loop(std::move(loop)) {}
+
+std::optional<Runtime> Runtime::current() noexcept {
+  if (auto loop = Loop::current())
+    return Runtime(std::move(loop));
+  return std::nullopt;
+}
+
+UInt64 Runtime::now() const noexcept {
+  return loop->now();
+}
+
+UInt64 Runtime::origin() const noexcept {
+  return loop->origin();
+}
+
+WeakRuntime::WeakRuntime(const Runtime& runtime) noexcept : loop(runtime.loop) {}
+
+std::optional<Runtime> WeakRuntime::lock() const noexcept {
+  if (auto held = loop.lock())
+    return Runtime(std::move(held));
+  return std::nullopt;
 }
 
 void Runtime::close() const noexcept {
