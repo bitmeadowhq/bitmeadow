@@ -109,6 +109,36 @@ package final class JavaScriptRuntime {
         return String(evaluation.value)
     }
 
+    /// Runs a unit Static Hermes compiled to native code, once, and then the
+    /// microtasks it left. `unit` is the `sh_export_<name>` function the
+    /// compiler wrote. The runtime keeps the unit until it closes, and throws
+    /// for a unit it evaluated before.
+    package func evaluate(unit: @convention(c) () -> OpaquePointer?) throws(JavaScriptError) {
+        // The function only creates the unit, which the runtime then owns.
+        let evaluation = unsafe native.evaluate(unit)
+        guard !evaluation.threw else {
+            throw JavaScriptError(
+                message: String(evaluation.value), stack: String(evaluation.stack))
+        }
+    }
+
+    /// Names a runtime among the process's. No later runtime takes the name
+    /// of one that is gone.
+    package struct ID: Hashable, Sendable {
+        fileprivate let value: UInt64
+    }
+
+    /// This runtime's name.
+    package var id: ID { ID(value: native.identity()) }
+
+    /// The runtime whose JavaScript the calling thread is running: the
+    /// innermost, when one runtime's native code entered another. Native
+    /// code a script calls finds its caller here.
+    package static var current: ID? {
+        let identity = bitmeadow.javascript.Runtime.currentIdentity()
+        return identity == 0 ? nil : ID(value: identity)
+    }
+
     /// Queues a task. A closed runtime drops it.
     package func enqueue(_ task: @escaping () -> Void) {
         _ = unsafe native.post(.init(task))

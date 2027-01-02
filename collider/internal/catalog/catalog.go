@@ -73,6 +73,7 @@ var Generators = []generated.Generator{
 	{Name: "composition-shaders", Producer: "composition-shaders.generate", Role: role.Linux, Roots: []string{spirv.Composition.Output}},
 	{Name: "browser-composition-shaders", Producer: "browser-composition-shaders.generate", Role: role.Linux, Roots: []string{spirv.BrowserComposition.Output}},
 	{Name: nitro.Core.Name, Producer: nitro.Core.Producer(), Role: role.Linux, Roots: []string{nitro.Core.Root}},
+	{Name: nitro.Layout.Name, Producer: nitro.Layout.Producer(), Role: role.Linux, Roots: nitro.Layout.Roots},
 }
 
 // StressTests identifies exhaustive cases by their runner filter. The full
@@ -323,7 +324,7 @@ func fromConfigurations(graph framework.Graph, test framework.Configuration, sdk
 	// Nitrogen reads package trees, which the builds list below.
 	var fromPackages []generated.Generator
 	for _, generator := range Generators {
-		if generator.Producer == nitro.Core.Producer() {
+		if generator.Producer == nitro.Core.Producer() || generator.Producer == nitro.Layout.Producer() {
 			fromPackages = append(fromPackages, generator)
 			continue
 		}
@@ -339,7 +340,7 @@ func fromConfigurations(graph framework.Graph, test framework.Configuration, sdk
 	}
 	tasks = Merge(tasks, slices.DeleteFunc(slices.Clone(laneTasks), isLane))
 	// Upstream's tests bundle from the fork's tree, which the builds read.
-	tasks = append(tasks, nitro.Bundle(nitro.Linux), nitro.Bundle(nitro.MacOS), nitro.Generate(nitro.Core))
+	tasks = append(tasks, nitro.Bundle(nitro.Linux), nitro.Bundle(nitro.MacOS), nitro.Generate(nitro.Core), nitro.Copy(nitro.Layout))
 	for _, generator := range fromPackages {
 		tasks = append(tasks, generator.Check())
 	}

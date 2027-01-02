@@ -1461,6 +1461,64 @@ import UITestSupport
         #expect(store.count == 130 && survivor.frame.size.width == 80)
     }
 
+    @Test func aForeignRendererEditsItsSlotOneChildAtATime() {
+        let row = View(flow: .row, alignment: .start)
+        let arranged = Probe()
+        let first = Probe()
+        let second = Probe()
+        let third = Probe()
+        row.addArrangedSubview(arranged)
+        row.appendForeignSubview(first)
+        row.appendForeignSubview(third)
+        row.insertForeignSubview(second, before: third)
+        #expect(row.foreignSubviews.map(\.id) == [first.id, second.id, third.id])
+        #expect(first.isForeignSubview && !arranged.isForeignSubview)
+
+        // A member moves within the slot, and only before another member.
+        row.appendForeignSubview(first)
+        row.insertForeignSubview(third, before: second)
+        row.insertForeignSubview(first, before: arranged)
+        #expect(row.foreignSubviews.map(\.id) == [third.id, second.id, first.id])
+        #expect(row.arrangedSubviews.map(\.id) == [arranged.id])
+
+        // The slot releases its own members alone, and takes one from
+        // another parent's.
+        row.removeForeignSubview(arranged)
+        row.removeForeignSubview(second)
+        #expect(arranged.superview === row && second.superview == nil)
+        let other = View(flow: .row, alignment: .start)
+        other.appendForeignSubview(first)
+        #expect(row.foreignSubviews.map(\.id) == [third.id])
+        #expect(other.foreignSubviews.map(\.id) == [first.id])
+    }
+
+    @Test func aForeignRootTakesItsViewportOrItsContentsSize() {
+        let root = View(flow: .row, alignment: .start)
+        let child = Probe()
+        root.appendForeignSubview(child)
+        root.layoutForeignRoot(width: 100, height: 40)
+        #expect(root.frame.size == Size(width: 100, height: 40))
+        #expect(child.frame == Rect(x: 0, y: 0, width: 16, height: 12))
+
+        root.layoutForeignRoot(width: nil, height: nil)
+        #expect(root.frame.size == Size(width: 16, height: 12))
+        root.layoutForeignRoot(width: 50, height: nil)
+        #expect(root.frame.size == Size(width: 50, height: 12))
+
+        // A clean root with the size it has measures nothing.
+        let measurements = child.measurements
+        root.layoutForeignRoot(width: 50, height: 12)
+        #expect(child.measurements == measurements)
+
+        // A root its parent lays out keeps the size that parent gave it.
+        let parent = View(flow: .row, alignment: .start)
+        parent.addArrangedSubview(root)
+        parent.arrange(in: Rect(x: 0, y: 0, width: 200, height: 30))
+        let given = root.frame.size
+        root.layoutForeignRoot(width: 10, height: 10)
+        #expect(root.frame.size == given)
+    }
+
     @Test func mixedSlotsPreserveOrderAndManualContainersOwnTheirChildren() {
         let row = View(flow: .row, alignment: .start)
         let first = Probe()

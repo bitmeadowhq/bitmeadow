@@ -738,6 +738,15 @@ writes, so the fork's C++ and the checkout's come from one generator. It
 commits the binding of Bitmeadow's implementations beside them, in
 `NitroUICore`.
 
+NitroUI's layout interface follows the same rule. Its contract header and
+the unit Static Hermes compiled to call the contract from JavaScript are
+the same for every provider, and the contract hides its functions inside
+one image. The `nitro-ui-layout` generator copies both from the fork's tree
+into `NitroLayoutUnit`, whose link unit is the Swift module `NitroUIHost`,
+so the unit links into the library that defines the provider. The unit
+compiles with `NDEBUG` in every build: a unit names the Hermes it was
+compiled for, with assertions or without, and Collider's Hermes has none.
+
 `nitro.tests.<role>` bundles upstream Nitro's standalone tests with the
 fork's own bundler on a pinned Bun. It reads the registry packages the
 fork's `bun.lock` pins, each fetched by its SHA-512 on the host and
@@ -804,7 +813,9 @@ A binding cannot import its client. The compositor cannot acquire the
 application host or Wayland client through another owner. The
 `javascript` domain runs a JavaScript runtime and its event loop over
 Hermes and Nitro, and imports packages alone: what a runtime draws or
-which host drives its frames is its consumer's. Keep test helpers out of
+which host drives its frames is its consumer's. The `nitro-ui` domain is
+the host adapter between the two: it imports the runtime and BitmeadowUI,
+and no other domain lets a script reach a view. Keep test helpers out of
 production.
 The shared GPU mechanisms, public GPU product and desktop renderer remain
 independently usable. No edge bypasses the domain rules. The Wayland

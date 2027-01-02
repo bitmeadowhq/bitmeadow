@@ -1,8 +1,9 @@
 # NitroUI native integration plan
 
-Status: active. Phase 1 passed the Swift ownership checks. Phase 2 is
-next now that the [resize and frame cost work](../../README.md#native-ui)
-is closed. Phases 1 through 3 land with [NitroUI platform](nitro-ui-platform-plan.md)
+Status: active. Phase 1 passed the Swift ownership checks. Phase 2 checks
+every node a script passes the layout interface and passed its identity
+gate on both roles; its sanitizer run waits for the callbacks Phase 3
+adds. Phases 1 through 3 land with [NitroUI platform](nitro-ui-platform-plan.md)
 Phases 1 through 3 respectively. Phase 4 lands with platform Phase 4.
 Phase 5 completes with [SDK](nitro-ui-sdk-plan.md) Phase 9.
 
@@ -89,6 +90,28 @@ runtime replacement, wrong-owner access and attempted reuse. Exercise
 measure and frame callbacks during cancellation under the applicable
 [sanitizers](../../collider/ci-architecture.md#sanitizer-lanes). Verify that release
 generation preserves the same checks.
+
+**Achieved state.** A node is a slot of one table the process keeps for
+every runtime and the slot's generation, 24 bits each and neither zero, so
+a JavaScript number carries it exactly and zero stays the null node. The
+table holds the view weakly and names the runtime the node was issued to.
+Every function of the interface reads the runtime whose script called it,
+requires that runtime to have an interface, which puts the call on the main
+actor, and resolves each node it is passed: a value nobody issued, a node
+whose view was detached or released, and another runtime's node do nothing
+and are counted by reason. A function returns only nodes of the calling
+runtime. Detaching a view or invalidating an interface advances the slot's
+generation before another view can take it, and a slot that has used its
+last generation is never issued again. The unit's code is the same in
+development and release builds, so both run these checks.
+
+`NitroUIHostTests` drives the interface from JavaScript on both roles:
+accepted operations lay out, edit and read live views, and a detached node,
+a released view's node, a node whose slot went to another view, another
+live runtime's node, a replaced runtime's nodes and numbers no node has
+leave every view unchanged. The views need no measure or frame callback
+from the contract, so cancellation has none to exercise until Phase 3
+mounts roots; the sanitizer lanes follow with it.
 
 ## Phase 3 — Mount and retire native roots
 

@@ -11,6 +11,7 @@ var Owners = []Owner{
 	{Root: "frameworks", Modules: frameworkModules},
 	{Root: "frameworks/gpu", Modules: gpuModules},
 	{Root: "frameworks/javascript", Modules: javascriptModules},
+	{Root: "frameworks/nitro-ui", Modules: nitroUIModules},
 	{Root: "bindings", OwnLayout: true, Modules: bindingsModules},
 	{Root: "bindings/wayland", OwnLayout: true, Modules: waylandModules},
 	{Root: "backends", Modules: backendModules},

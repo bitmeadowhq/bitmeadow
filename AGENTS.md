@@ -46,6 +46,9 @@ implementation and qualification records.
   carry configuration, transport and control contracts and services.
   `platforms/linux/system/` holds the Linux system adapters, beside the
   accessibility and dmabuf import adapters.
+- `frameworks/javascript/` owns the JavaScript runtime: Hermes with Nitro
+  and its event loop. `frameworks/nitro-ui/` owns the NitroUI host adapter,
+  the only place a script reaches a BitmeadowUI view.
 - `frameworks/gpu/` owns general GPU contracts, math and profiling.
   `backends/metal/` also implements them. Each consumer supplies its shaders.
 - `frameworks/ui/Sources/BitmeadowUI/Layout/` owns automatic view layout.

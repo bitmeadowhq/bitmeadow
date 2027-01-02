@@ -6,7 +6,9 @@ now bounds planning work at fixed impact on both hosts. The quiet
 [neighbor](../../graphics/native-render-qualification.md#output-demand)
 consumed no repaint deadlines. Keep the [native UI checks](../../README.md#native-ui)
 as controls while reducing frame cost.
-Phase 5 lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
+Phase 5 is in progress: scripts lay out views through NitroUI's contract,
+and the contract's remaining margin, padding and gap values and the
+comparison with Starlight and Yoga follow. It lands in [NitroUI platform Phase 2](../nitro-ui/nitro-ui-platform-plan.md#phase-2--run-nitro-and-the-nitroui-runtime-on-bitmeadow)
 and Phase 6 in platform Phase 3.
 
 ## Invariant
@@ -158,6 +160,29 @@ against Starlight and Yoga on the shared cases. Exercise measured text, a
 changed leaf, insertion, removal, padding-only changes, property resets,
 intrinsic portals and a native invalidation outside a React update.
 Verify stale and wrong-runtime operations cannot mutate a view.
+
+**Achieved state.** The host adapter provides the contract's functions
+that scripts call, and Swift checks each against the contract header, so
+a provider that does not match fails to compile. A view's first node
+gives it a NitroUI node's defaults: a column that stretches its children
+and does not shrink. Sizes, limits and offsets take points or percent,
+and NaN leaves them automatic. Tree edits move views in the foreign child
+slot, one child at a time. A solve gives a root the viewport's size, or
+its content's on an axis the viewport leaves open, and runs the layout
+scheduler, which skips a clean root and delivers the frames that changed;
+a root its own parent lays out keeps that parent's size. The Swift API
+names no node and no generated function. Stale and wrong-runtime
+operations leave views unchanged on both roles, under
+[native integration Phase 2](../nitro-ui/nitro-ui-native-integration-plan.md#phase-2--bind-the-layout-interface-safely).
+
+**Remaining.** The solver holds margins, padding and gaps as nonnegative
+points, so an automatic, negative or percent margin and a percent padding
+or gap resolve to zero. Give the adapter a path to those values that
+leaves the Swift `LayoutStyle` as it is. Each property call rewrites the
+view's whole style; batch a node's changes before the benchmark. Then run
+the gate's comparison with Starlight, its callback counts and the
+benchmarks against Starlight and Yoga, and the contract extensions for
+display and grid.
 
 ## Phase 6 — Qualify mixed roots and incremental work
 

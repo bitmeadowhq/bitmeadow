@@ -179,6 +179,58 @@ extension View {
     /// Foreign renderers can edit only the members of their own slot.
     package func replaceForeignSubviews(with views: [View]) { replaceChildren(views, in: .foreign) }
 
+    /// The members a foreign renderer manages, in native child order.
+    package var foreignSubviews: [View] { children(in: .foreign) }
+
+    /// Makes a view the last member of the foreign slot: adopts it, or moves
+    /// it when the slot already holds it.
+    package func appendForeignSubview(_ view: View) {
+        guard view.parentView === self else { return appendChild(view, in: .foreign) }
+        var members = children(in: .foreign)
+        guard view.childSlot == .foreign, members.last !== view else { return }
+        members.removeAll { $0 === view }
+        members.append(view)
+        replaceChildren(members, in: .foreign)
+    }
+
+    /// Places a view before another member of the foreign slot: adopts it,
+    /// or moves it when the slot already holds it. Does nothing when the
+    /// slot does not hold `next`.
+    package func insertForeignSubview(_ view: View, before next: View) {
+        guard view !== next, next.parentView === self, next.childSlot == .foreign else { return }
+        var members = children(in: .foreign)
+        members.removeAll { $0 === view }
+        guard let index = members.firstIndex(where: { $0 === next }) else { return }
+        members.insert(view, at: index)
+        replaceChildren(members, in: .foreign)
+    }
+
+    /// Releases a member of the foreign slot. Does nothing for any other view.
+    package func removeForeignSubview(_ view: View) { removeChild(view, from: .foreign) }
+
+    /// Whether a foreign renderer manages this view's place among its
+    /// parent's children.
+    package var isForeignSubview: Bool { childSlot == .foreign }
+
+    /// Resolves the layout a foreign renderer asked of its root. The root
+    /// takes the viewport's size, and its content's size on an axis the
+    /// viewport leaves nil. A root its own parent lays out keeps the size
+    /// that parent gave it. A clean root with the size it has does nothing.
+    package func layoutForeignRoot(width: Double?, height: Double?) {
+        if !childSlot.participates {
+            var size = Size(width: width ?? 0, height: height ?? 0)
+            if width == nil || height == nil {
+                let fitting = measure(
+                    LayoutConstraints(
+                        minWidth: width ?? 0, maxWidth: width ?? .infinity,
+                        minHeight: height ?? 0, maxHeight: height ?? .infinity))
+                size = Size(width: width ?? fitting.width, height: height ?? fitting.height)
+            }
+            if frame.size != size { frame = Rect(origin: frame.origin, size: size) }
+        }
+        layoutIfNeeded()
+    }
+
     var layoutRoot: View {
         if let root = layoutAttachment?.store.root { return root }
         var root = self

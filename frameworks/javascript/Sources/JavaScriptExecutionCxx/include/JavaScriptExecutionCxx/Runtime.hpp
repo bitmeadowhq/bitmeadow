@@ -10,7 +10,13 @@
 #include <utility>
 #include <vector>
 
+struct SHUnit;
+
 namespace bitmeadow::javascript {
+
+/// Creates a unit Static Hermes compiled to native code: the
+/// `sh_export_<name>` function the compiler wrote for it.
+using Unit = ::SHUnit* (*)(void);
 
 /// Nanoseconds, and the names of timers and frame requests. Swift reads
 /// `uint64_t` as `UInt` on Linux and as `UInt64` on macOS. It reads this as
@@ -146,6 +152,19 @@ public:
 
   /// Runs a script and then the microtasks it left.
   Evaluation evaluate(const std::string& source, const std::string& sourceURL) const noexcept;
+
+  /// Runs a unit Static Hermes compiled to native code, once, and then the
+  /// microtasks it left. The runtime keeps the unit until it closes, and
+  /// reports an error for a unit it evaluated before.
+  Evaluation evaluate(Unit unit) const noexcept;
+
+  /// A number no other runtime of the process has had or will have, never
+  /// zero. Native code that serves several runtimes tells them apart by it.
+  UInt64 identity() const noexcept;
+
+  /// The identity of `current()`, or zero when the thread runs no
+  /// JavaScript.
+  static UInt64 currentIdentity() noexcept;
 
   /// The JavaScript runtime, for native code that installs into it or calls
   /// it directly. Throws once the runtime is closed.

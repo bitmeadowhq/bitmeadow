@@ -75,6 +75,7 @@ var grants = map[string]string{
 	"surface":              "ui",
 	"platform":             "foundation package",
 	"javascript":           "package",
+	"nitro-ui":             "foundation model ui javascript package",
 	"gbm":                  "drm",
 	"drm":                  "",
 	"desktop-adapter":      "ui platform",

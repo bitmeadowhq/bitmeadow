@@ -4,6 +4,7 @@
 #include <NitroModules/GlobalErrorHandler.hpp>
 #include <NitroModules/InstallNitro.hpp>
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
@@ -198,23 +199,15 @@ public:
   }
 
   Evaluation evaluate(const std::string& source, const std::string& sourceURL) noexcept {
+    return evaluate([&] { return runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(source), sourceURL); });
+  }
+
+  Evaluation evaluate(Unit unit) noexcept {
     check();
-    if (runtime == nullptr)
-      return {true, "The JavaScript runtime is closed", ""};
-    begin();
-    Evaluation evaluation{};
-    try {
-      auto value = runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(source), sourceURL);
-      evaluation.value = value.toString(*runtime).utf8(*runtime);
-    } catch (const jsi::JSError& error) {
-      evaluation = {true, error.getMessage(), error.getStack()};
-    } catch (const std::exception& error) {
-      evaluation = {true, error.what(), ""};
-    } catch (...) {
-      evaluation = {true, "A script threw a native exception that carries no message", ""};
-    }
-    leave();
-    return evaluation;
+    // Hermes registers a unit with the runtime for the runtime's life.
+    if (runtime != nullptr && !units.insert(unit).second)
+      return {true, "The JavaScript runtime evaluated this unit already", ""};
+    return evaluate([&] { return runtime->evaluateSHUnit(unit); });
   }
 
   jsi::Runtime& jsi() {
@@ -253,7 +246,33 @@ public:
   // The loop whose JavaScript this thread is running, innermost first.
   static std::shared_ptr<Loop> current() noexcept { return running != nullptr ? running->self.lock() : nullptr; }
 
+  const UInt64 identity = nextIdentity.fetch_add(1, std::memory_order_relaxed);
+
 private:
+  static std::atomic<UInt64> nextIdentity;
+
+  // Runs what evaluates a script or a unit as one entry into JavaScript.
+  template <typename Evaluate>
+  Evaluation evaluate(Evaluate&& evaluate) noexcept {
+    check();
+    if (runtime == nullptr)
+      return {true, "The JavaScript runtime is closed", ""};
+    begin();
+    Evaluation evaluation{};
+    try {
+      auto value = evaluate();
+      evaluation.value = value.toString(*runtime).utf8(*runtime);
+    } catch (const jsi::JSError& error) {
+      evaluation = {true, error.getMessage(), error.getStack()};
+    } catch (const std::exception& error) {
+      evaluation = {true, error.what(), ""};
+    } catch (...) {
+      evaluation = {true, "A script threw a native exception that carries no message", ""};
+    }
+    leave();
+    return evaluation;
+  }
+
   // One more entry into JavaScript on the owner's stack. The outermost makes
   // this the loop its thread is running, over any loop that called into it.
   void begin() noexcept {
@@ -329,6 +348,7 @@ private:
   const std::thread::id owner = std::this_thread::get_id();
   const Driver driver;
   const UInt64 started = driver.now();
+  std::set<Unit> units;
 
   std::mutex mutex;
   std::deque<Task> tasks;
@@ -411,6 +431,7 @@ namespace {
 } // namespace
 
 thread_local Loop* Loop::running = nullptr;
+std::atomic<UInt64> Loop::nextIdentity{1};
 
 void Loop::start(const std::shared_ptr<Loop>& self, ClassRegistry classes) {
   this->self = self;
@@ -536,6 +557,19 @@ void Runtime::runFrame(UInt64 time) const noexcept {
 
 Evaluation Runtime::evaluate(const std::string& source, const std::string& sourceURL) const noexcept {
   return loop->evaluate(source, sourceURL);
+}
+
+Evaluation Runtime::evaluate(Unit unit) const noexcept {
+  return loop->evaluate(unit);
+}
+
+UInt64 Runtime::identity() const noexcept {
+  return loop->identity;
+}
+
+UInt64 Runtime::currentIdentity() noexcept {
+  auto loop = Loop::current();
+  return loop != nullptr ? loop->identity : 0;
 }
 
 jsi::Runtime& Runtime::jsi() const {

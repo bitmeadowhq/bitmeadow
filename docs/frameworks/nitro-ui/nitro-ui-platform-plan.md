@@ -3,9 +3,11 @@
 Status: active. Phase 1 passed its structural [native UI checks](../../README.md#native-ui).
 Phase 2 is in progress: Collider builds Nitro's core against its Hermes,
 checked in every build and with a registry per runtime, Nitrogen generates
-the `@Bitmeadow` interface, and `JavaScriptRuntime` runs upstream's suite
+the `@Bitmeadow` interface, `JavaScriptRuntime` runs upstream's suite
 and NitroUI's core objects on both roles with its event loop on the main
-actor. The layout interface follows. Build the [Swift interaction reference](../../README.md#native-application-foundations)
+actor, and scripts lay out BitmeadowUI views through NitroUI's layout
+interface behind checked identities. The solver's remaining contract
+values and the comparison with Starlight and Yoga follow. Build the [Swift interaction reference](../../README.md#native-application-foundations)
 alongside Phase 2. Phases 3 and 4 prove an installed application. Complete
 [SDK Phases 1 through 3](nitro-ui-sdk-plan.md) before Phases 5 through 7,
 which add networking, the dev server and applications that run without a
@@ -401,7 +403,20 @@ callback clears it; a timer that throws leaves the loop running; a frame
 request made during a frame waits for the next; and URLs and search
 parameters parse, resolve, change and serialize.
 
-The layout interface follows. Phase 3 answers a frame request from
+**Layout interface.** `LayoutInterface`, in the host adapter
+`frameworks/nitro-ui`, defines `globalThis.nitroLayout` in a runtime of the
+main actor by evaluating NitroUI's layout unit, which Collider links into
+the adapter beside the provider. The provider is Swift: it defines the
+contract's functions that scripts call, type-checked against the contract
+header, over `View.layoutStyle`, the foreign child slot and the layout
+scheduler. The views hold the layout state. [Native integration Phase 2](nitro-ui-native-integration-plan.md#phase-2--bind-the-layout-interface-safely)
+records the node identities and [native layout Phase 5](../ui/native-layout-plan.md#phase-5--bind-nitroui-to-the-same-views)
+the translation and what it still lacks. A runtime evaluates a unit once,
+and native code learns which runtime's script called it from
+`JavaScriptRuntime.current`.
+
+The solver's remaining contract values and the comparison with Starlight
+and Yoga follow, and close the phase. Phase 3 answers a frame request from
 BitmeadowUI's frame callbacks and runs NitroUI's runtime package, which
 installs the globals. Nothing yet limits how long a script runs. A
 module's class table reaches Swift as a C++ value; its Swift form lands

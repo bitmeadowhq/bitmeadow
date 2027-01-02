@@ -82,6 +82,10 @@ var scopes = map[string]task.Scope{
 	// Nitrogen's output for Bitmeadow serves the hosts that run JavaScript.
 	"nitro-ui-core.generate":        {Targets: []string{LinuxTarget, MacOSTarget}},
 	"nitro-ui-core.generated-check": {Targets: []string{LinuxTarget, MacOSTarget}},
+	// NitroUI's layout contract and the unit that calls it, which
+	// Bitmeadow's provider compiles beside itself.
+	"nitro-ui-layout.generate":        {Targets: []string{LinuxTarget, MacOSTarget}},
+	"nitro-ui-layout.generated-check": {Targets: []string{LinuxTarget, MacOSTarget}},
 
 	// The packages every target's frameworks compile.
 	"package.swift-argument-parser": everyTarget,
